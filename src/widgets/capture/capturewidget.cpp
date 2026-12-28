@@ -11,7 +11,6 @@
 
 #include "capturewidget.h"
 #include "config/cacheutils.h"
-#include "config/generalconf.h"
 #include "core/flameshot.h"
 #include "core/qguiappcurrentscreen.h"
 #include "tools/abstracttwopointtool.h"
@@ -26,21 +25,18 @@
 #include "widgets/capture/notifierbox.h"
 #include "widgets/capture/overlaymessage.h"
 #include "widgets/panel/sidepanelwidget.h"
-#ifdef Q_OS_WIN
-#include "windowregions.h"
-#endif
 
 #include <QApplication>
 #include <QBitArray>
 #include <QCheckBox>
 #include <QDateTime>
-#include <QFontMetrics>
 #include <QMessageBox>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QScreen>
 #include <QShortcut>
 #include <QWindow>
+#include <utility>
 
 #if !defined(DISABLE_UPDATE_CHECKER)
 #include "widgets/updatenotificationwidget.h"
@@ -52,8 +48,6 @@ auto const MOUSE_WHEEL_TRESHOLD = 60;
 
 // CaptureWidget is the main component used to capture the screen. It contains
 // an area of selection with its respective buttons.
-
-// enableSaveWindow
 
 CaptureWidget::CaptureWidget(const CaptureRequest& req,
                              bool fullScreen,
@@ -74,9 +68,11 @@ CaptureWidget::CaptureWidget(const CaptureRequest& req,
   , m_activeTool(nullptr)
   , m_activeToolIsMoved(false)
   , m_toolWidget(nullptr)
+  , m_sizeIndicator(*this,
+                    m_config.showSelectionGeometry(),
+                    m_config.showSelectionGeometryHideTime())
   , m_selection(nullptr)
   , m_magnifier(nullptr)
-  , m_xywhDisplay(false)
   , m_existingObjectIsChanged(false)
   , m_clipboardWorkaroundDone(false)
 
@@ -94,74 +90,37 @@ CaptureWidget::CaptureWidget(const CaptureRequest& req,
             &HoverEventFilter::hoverOut,
             this,
             &CaptureWidget::childLeave);
-    connect(&m_xywhTimer, &QTimer::timeout, this, &CaptureWidget::xywhTick);
-    // else xywhTick keeps triggering when not needed
-    m_xywhTimer.setSingleShot(true);
     setAttribute(Qt::WA_DeleteOnClose);
     setAttribute(Qt::WA_QuitOnClose, false);
     m_opacity = m_config.contrastOpacity();
-    m_geometryPosition = m_config.showSelectionGeometry();
-    m_geometryTimeout = m_config.showSelectionGeometryHideTime();
     m_uiColor = m_config.uiColor();
     m_contrastUiColor = m_config.contrastUiColor();
     setMouseTracking(true);
     initContext(fullScreen, req);
 
-    ScreenGrabber grabber;
-    QScreen* selectedScreen = nullptr;
-
-#if (defined(Q_OS_WIN) || defined(Q_OS_MACOS))
-    // Top left of the whole set of screens
-    QPoint topLeft(0, 0);
-#endif
     if (fullScreen) {
-        bool ok = true;
-        int preSelectedMonitor;
-        if (req.hasSelectedMonitor()) {
-            preSelectedMonitor = req.selectedMonitor();
-        } else {
-            preSelectedMonitor = -1;
+        const int preSelectedMonitor =
+          req.hasSelectedMonitor() ? req.selectedMonitor() : -1;
+#ifdef Q_OS_WIN
+        m_selectedScreen =
+          m_screens.freeze(this, preSelectedMonitor, m_context.screenshot);
+        if (!m_selectedScreen) {
+            close();
+            return;
         }
+        m_spanScreens =
+          m_screens.multiple() && m_config.allowCrossScreenSelection();
+        m_context.widgetOffset = m_screens.origin();
+        m_context.mousePos = m_screens.cursor();
+#else
+        ScreenGrabber grabber;
+        bool ok = true;
         m_context.screenshot =
           grabber.grabEntireDesktop(ok, preSelectedMonitor);
         if (!ok) {
-            // Error already logged in ScreenGrabber
-            this->close();
+            close();
         }
-        m_context.origScreenshot = m_context.screenshot;
-
-        selectedScreen = grabber.getSelectedScreen();
-
-#if defined(Q_OS_WIN)
-        m_selectedScreen = selectedScreen;
-#if !defined(FLAMESHOT_DEBUG_CAPTURE)
-        setWindowFlags(Qt::WindowStaysOnTopHint | Qt::FramelessWindowHint |
-                       Qt::SubWindow // Hides the taskbar icon
-        );
-#endif
-        // Position the window at the selected screen's position
-        // (or the topLeft of all screens if no specific screen was selected)
-        if (selectedScreen) {
-            move(selectedScreen->geometry().topLeft());
-        } else {
-            for (QScreen* const screen : QGuiApplication::screens()) {
-                QPoint topLeftScreen = screen->geometry().topLeft();
-
-                if (topLeftScreen.x() < topLeft.x()) {
-                    topLeft.setX(topLeftScreen.x());
-                }
-                if (topLeftScreen.y() < topLeft.y()) {
-                    topLeft.setY(topLeftScreen.y());
-                }
-            }
-            move(topLeft);
-        }
-        resize(m_context.screenshot.deviceIndependentSize().toSize());
-
-        if (selectedScreen != nullptr && windowHandle()) {
-            windowHandle()->setScreen(selectedScreen);
-        }
-#elif defined(Q_OS_MACOS)
+#if defined(Q_OS_MACOS)
         if (!m_config.useNativeFullscreen()) {
             setWindowFlags(Qt::WindowStaysOnTopHint | Qt::FramelessWindowHint |
                            Qt::Tool);
@@ -186,6 +145,7 @@ CaptureWidget::CaptureWidget(const CaptureRequest& req,
 #endif
 
         // Always display on the selected screen (not spanning entire desktop)
+        auto* selectedScreen = grabber.getSelectedScreen();
         if (selectedScreen == nullptr) {
             selectedScreen = QGuiApplication::primaryScreen();
         }
@@ -198,6 +158,7 @@ CaptureWidget::CaptureWidget(const CaptureRequest& req,
         }
         m_selectedScreen = selectedScreen;
 #endif
+#endif
     }
 
     m_buttonHandler = new ButtonHandler(this);
@@ -209,6 +170,7 @@ CaptureWidget::CaptureWidget(const CaptureRequest& req,
     if (m_config.showMagnifier()) {
         m_magnifier = new MagnifierWidget(
           m_context.screenshot, m_uiColor, m_config.squareMagnifier(), this);
+        m_magnifier->updatePosition(m_context.mousePos, screenBounds());
     }
 
     m_notifierBox = new NotifierBox(this);
@@ -240,15 +202,29 @@ CaptureWidget::CaptureWidget(const CaptureRequest& req,
                 OverlayMessage::instance()->update();
             });
 
-    OverlayMessage::init(this, rect());
-
     if (m_config.showHelp()) {
         initHelpMessage();
-        OverlayMessage::push(m_helpMessage);
     }
 
+    OverlayMessage::init(this, screenBounds());
+    if (!m_helpMessage.isEmpty() && m_selection->isHidden()) {
+        OverlayMessage::push(m_helpMessage);
+    }
     updateCursor();
 }
+
+#ifdef Q_OS_WIN
+void CaptureWidget::showCapture()
+{
+    // Manual selection can be cancelled, and --accept-on-select can finish
+    // an initial region without ever displaying the editor.
+    if (!m_selection || m_captureDone) {
+        return;
+    }
+    show();
+    activateWindow();
+}
+#endif
 
 CaptureWidget::~CaptureWidget()
 {
@@ -274,8 +250,15 @@ CaptureWidget::~CaptureWidget()
 #endif
     if (m_captureDone) {
         setLastRegion(m_context.selection);
+#ifdef Q_OS_WIN
+        QRect geometry = m_context.selection.isNull()
+                           ? m_context.screenshot.rect()
+                           : m_context.selection;
+        geometry.translate(m_context.widgetOffset);
+#else
         QRect geometry(m_context.selection);
         geometry.setTopLeft(geometry.topLeft() + m_context.widgetOffset);
+#endif
         Flameshot::instance()->exportCapture(
           pixmap(), geometry, m_context.request);
     } else {
@@ -416,14 +399,27 @@ void CaptureWidget::showToolOptions(bool expanded)
                            expanded,
                            m_activeLayer,
                            m_captureToolObjects.size(),
-                           anchor.top() >
-                             m_selection->selectionRect().bottom());
+                           anchor.top() > m_selection->selectionRect().bottom(),
+                           screenBounds(m_buttonHandler->geometry()));
 }
 
-void CaptureWidget::xywhTick()
+QRect CaptureWidget::screenBounds(const QRect& area) const
 {
-    m_xywhDisplay = false;
-    update(m_geometryLabel);
+#ifdef Q_OS_WIN
+    if (m_selectedScreen) {
+        const auto pointer = m_selection
+                               ? m_selection->cursorPosition(m_context.mousePos)
+                               : m_context.mousePos;
+        return m_screens.screenFor(area, pointer);
+    }
+#endif
+    return rect();
+}
+
+void CaptureWidget::positionToolbar()
+{
+    const auto area = m_selection->selectionRect();
+    m_buttonHandler->updatePosition(area, screenBounds(area));
 }
 
 void CaptureWidget::onDisplayGridChanged(bool display)
@@ -442,49 +438,6 @@ void CaptureWidget::startColorGrab()
 {
     toolOptions()->onColorChanged(m_context.color);
     m_options->startColorGrab();
-}
-
-void CaptureWidget::showxywh()
-{
-    const QRect oldLabel = m_geometryLabel;
-    const QRect area = m_selection->selectionRect().intersected(rect());
-    const QRect pixels = m_context.selection;
-    m_geometryText = QStringLiteral("%1 × %2   (%3, %4)")
-                       .arg(pixels.width())
-                       .arg(pixels.height())
-                       .arg(pixels.left())
-                       .arg(pixels.top());
-    const auto fm = fontMetrics();
-    m_geometryLabel =
-      QRect(0, 0, fm.horizontalAdvance(m_geometryText) + 18, fm.height() + 10);
-    const bool right = m_geometryPosition == GeneralConf::xywh_top_right ||
-                       m_geometryPosition == GeneralConf::xywh_bottom_right;
-    const bool lower = m_geometryPosition == GeneralConf::xywh_bottom_left ||
-                       m_geometryPosition == GeneralConf::xywh_bottom_right;
-    if (m_geometryPosition == GeneralConf::xywh_center) {
-        m_geometryLabel.moveCenter(area.center());
-    } else {
-        int x =
-          right ? area.right() - m_geometryLabel.width() - 8 : area.left() + 9;
-        int y =
-          lower ? area.bottom() - m_geometryLabel.height() - 8 : area.top() + 9;
-        if (area.width() < m_geometryLabel.width() + 20 ||
-            area.height() < m_geometryLabel.height() + 20) {
-            y = area.top() - m_geometryLabel.height() - 8;
-            if (y < 4) {
-                y = area.bottom() + 8;
-            }
-        }
-        m_geometryLabel.moveTo(
-          qBound(4, x, qMax(4, width() - m_geometryLabel.width() - 4)),
-          qBound(4, y, qMax(4, height() - m_geometryLabel.height() - 4)));
-    }
-    m_xywhDisplay = true;
-    update(oldLabel);
-    update(m_geometryLabel);
-    if (m_geometryTimeout > 0) {
-        m_xywhTimer.start(m_geometryTimeout);
-    }
 }
 
 void CaptureWidget::initHelpMessage()
@@ -506,8 +459,10 @@ void CaptureWidget::initHelpMessage()
     }
     keyMap << std::pair(tr("Mouse Wheel"), tr("Change tool size"));
     keyMap << std::pair(tr("Right Click"), tr("Tool options"));
-    keyMap << std::pair(m_config.shortcut("TYPE_TOGGLE_PANEL"),
-                        tr("Toggle tool options"));
+    const auto toggle = m_config.shortcut("TYPE_TOGGLE_PANEL");
+    if (!toggle.isEmpty()) {
+        keyMap << std::pair(toggle, tr("Toggle tool options"));
+    }
     keyMap << std::pair(tr("Esc"), tr("Exit"));
 
     m_helpMessage = OverlayMessage::compileFromKeyMap(keyMap);
@@ -515,7 +470,14 @@ void CaptureWidget::initHelpMessage()
 
 QPixmap CaptureWidget::pixmap()
 {
-    return m_context.selectedScreenshotArea();
+    auto result = m_context.selectedScreenshotArea();
+#ifdef Q_OS_WIN
+    if (m_screens.multiple()) {
+        m_screens.prepareExport(
+          result, m_context.selection, m_captureToolObjects.size() > 0);
+    }
+#endif
+    return result;
 }
 
 // Finish whatever the current tool is doing, if there is a current active
@@ -644,6 +606,11 @@ void CaptureWidget::uncheckActiveTool()
 
 void CaptureWidget::closeEvent(QCloseEvent* event)
 {
+#ifdef Q_OS_WIN
+    if (m_captureDone && m_screens.multiple() && m_context.selection.isNull()) {
+        m_context.selection = m_screens.toPixels(screenBounds());
+    }
+#endif
 #if !(defined(Q_OS_MACOS) || defined(Q_OS_WIN))
     /* GNOME copy problem workaround, copy
        operation seems to work only when there
@@ -695,8 +662,15 @@ void CaptureWidget::paintEvent(QPaintEvent* paintEvent)
             painter.setClipRegion(paintEvent->region() - covered);
         }
     }
+    // Replace the previous frame. On Windows a combined desktop can have
+    // transparent gaps, but every pixel on a physical display is opaque.
+    if (m_context.screenshot.hasAlphaChannel() &&
+        testAttribute(Qt::WA_OpaquePaintEvent)) {
+        painter.setCompositionMode(QPainter::CompositionMode_Source);
+    }
     painter.drawPixmap(0, 0, m_context.screenshot);
     if (m_displayGrid && m_selection->isVisible()) {
+        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
         QColor color = m_uiColor;
         color.setAlpha(120);
         painter.setPen(QPen(color, 2));
@@ -728,17 +702,9 @@ void CaptureWidget::paintEvent(QPaintEvent* paintEvent)
         selected->drawObjectSelection(painter);
         painter.restore();
     }
-    drawInactiveRegion(&painter);
-    if (m_xywhDisplay && m_selection->isVisible() &&
-        paintEvent->rect().intersects(m_geometryLabel)) {
-        painter.save();
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor(22, 31, 44, 218));
-        painter.drawRoundedRect(m_geometryLabel, 5, 5);
-        painter.setPen(Qt::white);
-        painter.drawText(m_geometryLabel, Qt::AlignCenter, m_geometryText);
-        painter.restore();
+    drawInactiveRegion(painter, paintEvent->rect());
+    if (m_selection->isVisible()) {
+        m_sizeIndicator.paint(painter, paintEvent->region());
     }
 
     if (!isActiveWindow()) {
@@ -813,6 +779,15 @@ void CaptureWidget::mousePressEvent(QMouseEvent* e)
 {
     m_context.mousePos = e->pos();
     m_mousePressedPos = e->pos();
+#ifdef Q_OS_WIN
+    if (e->button() == Qt::LeftButton && !m_spanScreens &&
+        m_screens.multiple() && !m_selection->isVisible()) {
+        m_selection->setCaptureBounds(screenBounds());
+    }
+    if (e->button() == Qt::RightButton && (m_toolWidget || m_mouseIsClicked)) {
+        return;
+    }
+#endif
     const bool optionsOpen = m_options && m_options->isVisible();
     hideToolOptions();
     // reset object selection if capture area selection is active
@@ -825,6 +800,13 @@ void CaptureWidget::mousePressEvent(QMouseEvent* e)
         }
         if (!optionsOpen) {
             selectToolItemAtPos(m_mousePressedPos);
+#ifdef Q_OS_WIN
+            if (!m_activeButton && m_activeLayer < 0 &&
+                m_config.rightClickToCancel()) {
+                deleteToolWidgetOrClose();
+                return;
+            }
+#endif
             showToolOptions(true);
         }
         return;
@@ -885,16 +867,21 @@ void CaptureWidget::mouseDoubleClickEvent(QMouseEvent* event)
 
 void CaptureWidget::mouseMoveEvent(QMouseEvent* e)
 {
+    m_context.mousePos = e->pos();
+#ifdef Q_OS_WIN
+    if (m_screens.multiple() && !m_helpMessage.isEmpty()) {
+        OverlayMessage::instance()->setTargetArea(screenBounds());
+    }
+#endif
     if (m_magnifier) {
         if (!m_activeButton) {
+            m_magnifier->updatePosition(e->position(), screenBounds());
             m_magnifier->show();
-            m_magnifier->update();
         } else {
             m_magnifier->hide();
         }
     }
 
-    m_context.mousePos = e->pos();
     if (e->buttons() != Qt::LeftButton) {
         updateTool(activeButtonTool());
         updateCursor();
@@ -980,6 +967,9 @@ void CaptureWidget::mouseReleaseEvent(QMouseEvent* e)
     m_mouseIsClicked = false;
     m_activeToolIsMoved = false;
 
+    // The release frame paints a brush preview at the endpoint. Remember
+    // its location so the first hover move erases the preview.
+    updateTool(activeButtonTool());
     updateSelectionState();
     updateCursor();
 }
@@ -1090,25 +1080,27 @@ void CaptureWidget::wheelEvent(QWheelEvent* e)
 void CaptureWidget::resizeEvent(QResizeEvent* e)
 {
     QWidget::resizeEvent(e);
-    // Skip the background erase only when the frozen screenshot covers
-    // every physical pixel of the surface.
+    // Avoid clearing the entire backing store before drawing the desktop.
     const auto& capture = m_context.screenshot;
     const auto ratio = devicePixelRatioF();
+    bool opaque = !capture.hasAlphaChannel();
+#ifdef Q_OS_WIN
+    opaque = opaque || m_screens.multiple();
+#endif
     setAttribute(Qt::WA_OpaquePaintEvent,
-                 capture.devicePixelRatio() == ratio &&
-                   !capture.hasAlphaChannel() &&
+                 opaque && capture.devicePixelRatio() == ratio &&
                    capture.size() == size() * ratio);
-    m_context.widgetOffset = mapToGlobal(QPoint(0, 0));
+    updateWidgetOffset();
     if (m_buttonHandler && m_selection && m_selection->isVisible()) {
         hideToolOptions();
-        m_buttonHandler->updatePosition(m_selection->selectionRect());
+        positionToolbar();
     }
 }
 
 void CaptureWidget::moveEvent(QMoveEvent* e)
 {
     QWidget::moveEvent(e);
-    m_context.widgetOffset = mapToGlobal(QPoint(0, 0));
+    updateWidgetOffset();
 #if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     // If a compositor moved the window to the wrong screen, move it back
     if (m_context.fullscreen && m_selectedScreen &&
@@ -1116,6 +1108,17 @@ void CaptureWidget::moveEvent(QMoveEvent* e)
         move(m_selectedScreen->geometry().topLeft());
     }
 #endif
+}
+
+void CaptureWidget::updateWidgetOffset()
+{
+#ifdef Q_OS_WIN
+    if (m_selectedScreen) {
+        m_context.widgetOffset = m_screens.origin();
+        return;
+    }
+#endif
+    m_context.widgetOffset = mapToGlobal(QPoint());
 }
 
 void CaptureWidget::changeEvent(QEvent* e)
@@ -1218,24 +1221,24 @@ void CaptureWidget::initSelection()
     // Be mindful of the order of statements, so that slots are called properly
     m_selection = new SelectionWidget(m_uiColor, this);
 #ifdef Q_OS_WIN
+    auto border = m_config.selectionBorderColor();
+    border.setAlpha(m_config.selectionBorderOpacity());
+    m_selection->setBorder(border, m_config.selectionBorderWidth());
     if (m_selectedScreen && m_config.snapToWindow()) {
-        m_selection->setWindowRegions(
-          WindowRegions::snapshot(*m_selectedScreen),
-          QCursor::pos() - m_selectedScreen->geometry().topLeft());
+        m_selection->setWindowRegions(m_screens.windowRegions(m_spanScreens),
+                                      m_context.mousePos);
     }
 #endif
-    QRect initialSelection = m_context.request.initialSelection();
     connect(m_selection, &SelectionWidget::geometryChanged, this, [this]() {
-        QRect constrainedToCaptureArea =
-          m_selection->selectionRect().intersected(rect());
-        m_context.selection = extendedRect(constrainedToCaptureArea);
+        m_context.selection = selectionPixels();
 
         if (!m_buttonHandler->isHidden()) {
             hideToolOptions();
             m_buttonHandler->hide();
         }
         updateCursor();
-        updateSizeIndicator();
+        const auto area = m_selection->selectionRect();
+        m_sizeIndicator.update(area, m_context.selection, screenBounds(area));
     });
     connect(m_selection, &SelectionWidget::geometrySettled, this, [this]() {
         if (m_selection->isVisibleTo(this)) {
@@ -1244,11 +1247,14 @@ void CaptureWidget::initSelection()
                 req.removeTask(CaptureRequest::ACCEPT_ON_SELECT);
                 m_captureDone = true;
                 close();
+                return;
             }
-            m_buttonHandler->updatePosition(m_selection->selectionRect());
+            positionToolbar();
             m_buttonHandler->show();
         } else {
             m_buttonHandler->hide();
+            m_sizeIndicator.hide();
+            m_context.selection = {};
         }
     });
     connect(m_selection, &SelectionWidget::visibilityChanged, this, [this]() {
@@ -1260,7 +1266,26 @@ void CaptureWidget::initSelection()
             }
         }
     });
-    if (!initialSelection.isNull()) {
+    QRect initialPixels;
+    auto initialSelection = m_context.request.initialSelection();
+#ifdef Q_OS_WIN
+    if (m_selectedScreen && !initialSelection.isEmpty()) {
+        // Cached coordinates already belong to the frozen desktop. Explicit
+        // --region coordinates are relative to the requested monitor.
+        if (!m_context.request.hasCachedSelection()) {
+            initialSelection.translate(m_selectedScreen->geometry().topLeft() -
+                                       m_screens.origin());
+        }
+        if (!m_spanScreens) {
+            m_selection->setCaptureBounds(
+              screenBounds(m_screens.toLogical(initialSelection)));
+        }
+        initialPixels = initialSelection.intersected(
+          m_screens.toPixels(m_selection->captureBounds()));
+        initialSelection = initialPixels;
+    }
+#endif
+    if (!initialSelection.isEmpty()) {
         const qreal scale = m_context.screenshot.devicePixelRatio();
         const auto start = initialSelection.topLeft() / scale;
         const auto end =
@@ -1270,9 +1295,21 @@ void CaptureWidget::initSelection()
     m_selection->setSelectionRect(initialSelection);
     m_selection->setVisible(!initialSelection.isNull());
     if (!initialSelection.isNull()) {
-        m_context.selection = extendedRect(m_selection->selectionRect());
+        m_context.selection =
+          initialPixels.isValid() ? initialPixels : selectionPixels();
         emit m_selection->geometrySettled();
     }
+}
+
+QRect CaptureWidget::selectionPixels() const
+{
+    const auto area = m_selection->selectionRect().intersected(rect());
+#ifdef Q_OS_WIN
+    if (m_selectedScreen) {
+        return m_screens.toPixels(area);
+    }
+#endif
+    return extendedRect(area);
 }
 
 void CaptureWidget::setState(CaptureToolButton* b)
@@ -1283,10 +1320,7 @@ void CaptureWidget::setState(CaptureToolButton* b)
     m_lastDigit.invalidate();
     m_notifierBox->hide();
 
-    if (m_xywhDisplay) {
-        m_xywhTimer.stop();
-        xywhTick();
-    }
+    m_sizeIndicator.hide();
     commitCurrentTool();
     finishLayerChange();
     if (m_activeButton != b) {
@@ -1502,8 +1536,20 @@ void CaptureWidget::moveActiveLayer(int offset)
 
 void CaptureWidget::selectAll()
 {
+    auto area = rect();
+#ifdef Q_OS_WIN
+    if (m_screens.multiple() &&
+        !(m_spanScreens && m_config.selectAllScreens())) {
+        area = screenBounds();
+        if (!m_spanScreens) {
+            m_selection->setCaptureBounds(area);
+        }
+    }
+#endif
     m_selection->show();
-    m_selection->setSelectionRect(rect());
+    m_selection->setSelectionRect(area);
+    // An odd native --region can round to the same logical rectangle.
+    m_context.selection = selectionPixels();
     emit m_selection->geometrySettled();
     m_buttonHandler->show();
     updateSelectionState();
@@ -1617,13 +1663,6 @@ void CaptureWidget::deleteCurrentTool()
     removeToolObject(selected);
 }
 
-void CaptureWidget::updateSizeIndicator()
-{
-    if (m_geometryPosition) {
-        showxywh();
-    }
-}
-
 void CaptureWidget::updateCursor()
 {
     Qt::CursorShape shape = Qt::CrossCursor;
@@ -1659,7 +1698,23 @@ void CaptureWidget::updateSelectionState()
 }
 
 namespace {
-QRegion strokePreviewRegion(const AbstractTwoPointTool& tool)
+// Walk a long diagonal in short sections so neither preview nor undo
+// needs to copy the empty corners of a screen-sized bounding rectangle.
+template<typename Visit>
+void visitLine(QPoint from, QPoint to, int pad, const Visit& visit)
+{
+    const QLineF line(from, to);
+    const int steps = qMax(1, qCeil(line.length() / 96));
+    QPoint start = from;
+    for (int i = 1; i <= steps; ++i) {
+        const auto end = line.pointAt(qreal(i) / steps).toPoint();
+        const auto part = QRect(start, start).united(QRect(end, end));
+        visit(part.adjusted(-pad, -pad, pad, pad));
+        start = end;
+    }
+}
+
+QRegion strokeRegion(const AbstractTwoPointTool& tool)
 {
     const auto bounds = tool.boundingRect();
     if (bounds.isEmpty()) {
@@ -1686,21 +1741,13 @@ QRegion strokePreviewRegion(const AbstractTwoPointTool& tool)
         case CaptureTool::TYPE_DRAWER:
         case CaptureTool::TYPE_MARKER:
         case CaptureTool::TYPE_ARROW: {
-            // Short rectangles following a diagonal avoid repainting both
-            // empty corners of its potentially screen-sized bounding box.
             const auto [from, to] = tool.points();
-            const QLineF line(from, to);
-            const int steps = qMax(1, qCeil(line.length() / 96));
+            // Include the arrowhead even before the first preview paint.
             const int pad =
               tool.size() + (tool.type() == CaptureTool::TYPE_ARROW ? 12 : 3);
             QRegion region;
-            QPoint start = from;
-            for (int i = 1; i <= steps; ++i) {
-                const auto end = line.pointAt(qreal(i) / steps).toPoint();
-                const auto part = QRect(start, start).united(QRect(end, end));
-                region += part.adjusted(-pad, -pad, pad, pad);
-                start = end;
-            }
+            visitLine(
+              from, to, pad, [&](const QRect& part) { region += part; });
             return region;
         }
         default:
@@ -1727,7 +1774,7 @@ void CaptureWidget::updateTool(CaptureTool* tool)
     QRegion region;
     if (tool == m_activeTool && m_mouseIsClicked) {
         const auto* shape = qobject_cast<AbstractTwoPointTool*>(tool);
-        region = shape ? strokePreviewRegion(*shape)
+        region = shape ? strokeRegion(*shape)
                        : QRegion(paddedUpdateRect(tool->boundingRect()));
     }
     const auto dirty =
@@ -1767,7 +1814,7 @@ void CaptureWidget::drawToolsData(QRect dirty, int changedLayer)
         paintTool(m_captureToolObjects.at(changedLayer), true);
         return;
     }
-    m_underlay = {};
+    m_underlayArea = {};
     dirty = paddedUpdateRect(dirty).intersected(rect());
     if (dirty.isEmpty()) {
         return;
@@ -1796,14 +1843,7 @@ void CaptureWidget::drawToolsData(QRect dirty, int changedLayer)
         }
     } while (expanded);
 
-    // Keep the detached canvas across edits. Copying the whole screen for
-    // every pointer movement is particularly expensive on a 4K display.
-    {
-        QPainter painter(&m_context.screenshot);
-        painter.setClipRegion(restore);
-        painter.setCompositionMode(QPainter::CompositionMode_Source);
-        painter.drawPixmap(0, 0, m_context.origScreenshot);
-    }
+    m_originalPixels.restore(m_context.screenshot, restore);
     for (int i = 0; i < m_captureToolObjects.size(); ++i) {
         if (affected.testBit(i)) {
             paintTool(m_captureToolObjects.at(i),
@@ -1813,18 +1853,50 @@ void CaptureWidget::drawToolsData(QRect dirty, int changedLayer)
     update(restore);
 }
 
+void CaptureWidget::saveUnderlay(const QRect& bounds)
+{
+    // Reuse one native-pixel buffer for the top layer, bounded to 1 MiB.
+    m_underlayArea = paddedUpdateRect(bounds).intersected(rect());
+    const auto pixels = extendedRect(m_underlayArea);
+    if (pixels.isEmpty() ||
+        qint64(pixels.width()) * pixels.height() > 256 * 1024) {
+        m_underlay = {};
+        return;
+    }
+    const QRect target(QPoint(), pixels.size());
+    if (!m_underlay.rect().contains(target)) {
+        m_underlay = QImage(target.size(), QImage::Format_ARGB32_Premultiplied);
+    }
+    if (!m_underlay.isNull()) {
+        QPainter copy(&m_underlay);
+        copy.setCompositionMode(QPainter::CompositionMode_Source);
+        copy.drawPixmap(target, m_context.screenshot, pixels);
+    }
+}
+
 void CaptureWidget::paintTool(CaptureTool* tool, bool top)
 {
-    // Keep only the area behind the top annotation. Limit this fast path
-    // to 1 MiB of 32-bit pixels across the entire undo history.
+    const auto bounds = tool->boundingRect();
     if (top) {
-        m_underlayArea =
-          paddedUpdateRect(tool->boundingRect()).intersected(rect());
-        const auto pixels = extendedRect(m_underlayArea);
-        m_underlay = !pixels.isEmpty() &&
-                         qint64(pixels.width()) * pixels.height() <= 256 * 1024
-                       ? m_context.screenshot.copy(pixels)
-                       : QPixmap();
+        saveUnderlay(bounds);
+    }
+    const auto save = [this](const QRect& area) {
+        m_originalPixels.save(m_context.screenshot, extendedRect(area));
+    };
+    QRegion region;
+    if (const auto* shape = qobject_cast<AbstractTwoPointTool*>(tool)) {
+        region = strokeRegion(*shape);
+        for (const auto& part : std::as_const(region)) {
+            save(part);
+        }
+    } else if (const auto* pencil = qobject_cast<PencilTool*>(tool);
+               pencil && bounds.width() > 128 && bounds.height() > 128) {
+        const auto& points = pencil->points();
+        for (int i = 1; i < points.size(); ++i) {
+            visitLine(points.at(i - 1), points.at(i), pencil->size() + 3, save);
+        }
+    } else {
+        save(paddedUpdateRect(bounds));
     }
     QPainter painter(&m_context.screenshot);
     painter.setRenderHint(QPainter::Antialiasing);
@@ -1833,24 +1905,31 @@ void CaptureWidget::paintTool(CaptureTool* tool, bool top)
         // Arrowheads can acquire their final bounds during painting.
         const auto painted = tool->boundingRect().adjusted(-2, -2, 2, 2);
         if (!m_underlayArea.contains(painted.intersected(rect()))) {
-            m_underlay = {};
+            m_underlayArea = {};
         }
-        update(paddedUpdateRect(tool->boundingRect()));
+        // A selected layer also has handles outside the stroke itself.
+        if (m_activeLayer < 0 && !region.isEmpty()) {
+            update(region);
+        } else {
+            update(paddedUpdateRect(tool->boundingRect()));
+        }
     }
 }
 
 bool CaptureWidget::restoreUnderlay()
 {
-    if (m_underlay.isNull()) {
+    if (m_underlay.isNull() || m_underlayArea.isEmpty()) {
         return false;
     }
-    const auto pixel = extendedRect(m_underlayArea).topLeft();
+    const auto pixels = extendedRect(m_underlayArea);
     QPainter painter(&m_context.screenshot);
     painter.setCompositionMode(QPainter::CompositionMode_Source);
-    painter.drawPixmap(QPointF(pixel) / m_context.screenshot.devicePixelRatio(),
-                       m_underlay);
-    m_underlay = {};
+    const auto scale = 1 / m_context.screenshot.devicePixelRatio();
+    painter.scale(scale, scale);
+    painter.drawImage(
+      pixels.topLeft(), m_underlay, QRect(QPoint(), pixels.size()));
     update(m_underlayArea);
+    m_underlayArea = {};
     return true;
 }
 
@@ -1911,6 +1990,9 @@ QList<QShortcut*> CaptureWidget::newShortcut(const QKeySequence& key,
 {
     QList<QShortcut*> shortcuts;
     QString strKey = key.toString();
+    if (key.isEmpty() || strKey.isEmpty()) {
+        return shortcuts;
+    }
     if (strKey.contains("Enter") || strKey.contains("Return")) {
         strKey.replace("Enter", "Return");
         shortcuts << new QShortcut(strKey, parent, slot);
@@ -1994,6 +2076,12 @@ void CaptureWidget::cancel()
     }
     m_selection->hide();
     emit m_selection->geometrySettled();
+#ifdef Q_OS_WIN
+    if (m_selectedScreen) {
+        m_context.mousePos = m_screens.cursor();
+        m_selection->previewAt(m_context.mousePos);
+    }
+#endif
 }
 
 QRect CaptureWidget::extendedRect(const QRect& r) const
@@ -2040,25 +2128,21 @@ void CaptureWidget::drawErrorMessage(const QString& msg, QPainter* painter)
     }
 }
 
-void CaptureWidget::drawInactiveRegion(QPainter* painter)
+void CaptureWidget::drawInactiveRegion(QPainter& painter, const QRect& dirty)
 {
     const bool selected = m_selection->isVisible();
     const QRect area = selected ? m_selection->selectionRect().normalized()
                                 : m_selection->preview();
-    if (selected && area.contains(rect())) {
-        return;
+    // Strokes and text edits inside the selection don't touch the shade.
+    if (m_opacity && !area.contains(dirty)) {
+        painter.save();
+        painter.setClipRegion(QRegion(rect()) - area);
+        painter.fillRect(rect(), QColor(0, 0, 0, m_opacity));
+        painter.restore();
     }
-    painter->save();
-    painter->setClipRegion(QRegion(rect()).subtracted(area));
-    painter->fillRect(rect(), QColor(0, 0, 0, m_opacity));
-    painter->restore();
     // Draw inside the edges so the outline remains visible at full screen.
     // This is UI only and never becomes part of the exported image.
     if (!selected && area.isValid()) {
-        painter->save();
-        painter->setPen(QPen(m_uiColor, 2));
-        painter->setBrush(Qt::NoBrush);
-        painter->drawRect(area.adjusted(1, 1, 0, 0));
-        painter->restore();
+        m_selection->drawBorder(painter, area);
     }
 }

@@ -3,19 +3,10 @@
 
 #include "windowregions.h"
 
-#include <QScreen>
 #include <dwmapi.h>
 #include <qt_windows.h>
 
 namespace {
-struct Snapshot
-{
-    QPoint physicalOrigin;
-    QSize logicalSize;
-    qreal scale;
-    QList<QRect> windows;
-};
-
 BOOL CALLBACK collectWindow(HWND window, LPARAM data)
 {
     if (!IsWindowVisible(window) || IsIconic(window) ||
@@ -45,43 +36,42 @@ BOOL CALLBACK collectWindow(HWND window, LPARAM data)
         !GetWindowRect(window, &frame)) {
         return TRUE;
     }
-    auto& shot = *reinterpret_cast<Snapshot*>(data);
-    // HWND and monitor rectangles use physical desktop pixels. QScreen uses
-    // logical pixels, particularly on mixed-DPI monitors. Subtract the
-    // physical monitor origin first, then convert the local offset.
-    const int left =
-      qRound((frame.left - shot.physicalOrigin.x()) / shot.scale);
-    const int top = qRound((frame.top - shot.physicalOrigin.y()) / shot.scale);
-    const int right =
-      qRound((frame.right - shot.physicalOrigin.x()) / shot.scale);
-    const int bottom =
-      qRound((frame.bottom - shot.physicalOrigin.y()) / shot.scale);
-    const QRect local = QRect(left, top, right - left, bottom - top)
-                          .intersected(QRect(QPoint(), shot.logicalSize));
-    if (local.width() >= 4 && local.height() >= 4) {
-        shot.windows.append(local);
-    }
+    auto& frames = *reinterpret_cast<QList<QRect>*>(data);
+    frames.append(QRect(frame.left,
+                        frame.top,
+                        frame.right - frame.left,
+                        frame.bottom - frame.top));
     return TRUE;
+}
+
+void appendRegion(QList<QRect>& regions, const QRect& area)
+{
+    if (area.width() >= 4 && area.height() >= 4) {
+        regions.append(area);
+    }
 }
 }
 
-QList<QRect> WindowRegions::snapshot(const QScreen& screen)
+QList<QRect> WindowRegions::snapshotDesktop(const QList<QRect>& nativeScreens,
+                                            bool spanScreens)
 {
-    POINT cursor{};
-    if (!GetPhysicalCursorPos(&cursor)) {
-        return {};
+    QList<QRect> frames;
+    EnumWindows(collectWindow, reinterpret_cast<LPARAM>(&frames));
+    QList<QRect> regions;
+    for (const QRect& window : frames) {
+        QRect span;
+        for (const QRect& screen : nativeScreens) {
+            const QRect visible = window.intersected(screen);
+            if (spanScreens) {
+                span = span.united(visible);
+            } else {
+                appendRegion(regions, visible);
+            }
+        }
+        if (spanScreens) {
+            appendRegion(regions, span);
+        }
     }
-    const HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO info{ sizeof(MONITORINFO) };
-    if (!GetMonitorInfoW(monitor, &info)) {
-        return {};
-    }
-    Snapshot shot{ QPoint(info.rcMonitor.left, info.rcMonitor.top),
-                   screen.geometry().size(),
-                   screen.devicePixelRatio(),
-                   {} };
-    EnumWindows(collectWindow, reinterpret_cast<LPARAM>(&shot));
-    // Clicking the desktop selects the whole display.
-    shot.windows.append(QRect(QPoint(), shot.logicalSize));
-    return shot.windows;
+    regions.append(nativeScreens);
+    return regions;
 }

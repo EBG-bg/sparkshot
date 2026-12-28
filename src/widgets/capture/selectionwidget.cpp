@@ -8,6 +8,7 @@
 #include <QEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QScopedValueRollback>
 #include <QTimer>
 #include <utility>
 
@@ -26,6 +27,7 @@ QRegion changedArea(const QRect& from, const QRect& to, int margin)
 SelectionWidget::SelectionWidget(QColor c, QWidget* parent)
   : QWidget(parent)
   , m_color(std::move(c))
+  , m_border(m_color)
   , m_activeSide(NO_SIDE)
   , m_ignoreMouse(false)
   , m_aspectRatio(1)
@@ -138,7 +140,8 @@ void SelectionWidget::setSelectionRect(const QRect& r)
     updateAreas();
     updateCursor();
     if (isVisible()) {
-        parentWidget()->update(changedArea(previous, r, m_THandle.width()));
+        parentWidget()->update(
+          changedArea(previous, r, qMax(m_THandle.width(), m_borderWidth)));
         emit geometryChanged();
     }
 }
@@ -148,15 +151,31 @@ bool SelectionWidget::eventFilter(QObject* obj, QEvent* event)
     if (event->type() == QEvent::Resize) {
         resize(parentWidget()->size());
     }
+    if (event->type() == QEvent::MouseButtonPress && isVisible() &&
+        m_bounds.isValid()) {
+        auto* mouse = static_cast<QMouseEvent*>(event);
+        if (mouse->button() == Qt::LeftButton &&
+            !m_bounds.contains(mouse->pos())) {
+            return true;
+        }
+    }
     if (m_ignoreMouse) {
         return false;
     }
-    if (event->type() == QEvent::MouseButtonRelease) {
-        parentMouseReleaseEvent(static_cast<QMouseEvent*>(event));
-    } else if (event->type() == QEvent::MouseButtonPress) {
+    if (event->type() == QEvent::MouseButtonPress) {
         parentMousePressEvent(static_cast<QMouseEvent*>(event));
-    } else if (event->type() == QEvent::MouseMove) {
-        parentMouseMoveEvent(static_cast<QMouseEvent*>(event));
+    } else if (event->type() == QEvent::MouseButtonRelease ||
+               event->type() == QEvent::MouseMove) {
+        auto* mouse = static_cast<QMouseEvent*>(event);
+        // Geometry signals run before the editor receives this event. Use
+        // the endpoint to place controls without advancing the drawing tool.
+        QScopedValueRollback position(m_eventPosition,
+                                      std::optional{ mouse->pos() });
+        if (event->type() == QEvent::MouseButtonRelease) {
+            parentMouseReleaseEvent(mouse);
+        } else {
+            parentMouseMoveEvent(mouse);
+        }
     }
     return false;
 }
@@ -170,15 +189,16 @@ void SelectionWidget::setWindowRegions(const QList<QRect>& regions,
 
 void SelectionWidget::previewAt(const QPoint& pos)
 {
+    QRect next;
     for (const auto& region : m_regions) {
         if (region.contains(pos)) {
-            if (m_preview != region) {
-                const auto dirty = changedArea(m_preview, region, 2);
-                m_preview = region;
-                parentWidget()->update(dirty);
-            }
+            next = region;
             break;
         }
+    }
+    if (m_preview != next) {
+        parentWidget()->update(changedArea(m_preview, next, m_borderWidth));
+        m_preview = next;
     }
 }
 
@@ -194,6 +214,7 @@ void SelectionWidget::parentMousePressEvent(QMouseEvent* e)
     m_pendingClick = !isVisible() && !m_regions.isEmpty();
     if (m_pendingClick) {
         previewAt(m_dragStartPos);
+        m_pendingClick = m_preview.isValid();
     }
     m_activeSide = getMouseSide(e->pos());
     if ((float)m_selectionRect.height() > 0) {
@@ -246,7 +267,7 @@ void SelectionWidget::parentMouseMoveEvent(QMouseEvent* e)
 
 void SelectionWidget::dragTo(const QPoint& point)
 {
-    const auto bounds = parentWidget()->rect();
+    const auto bounds = captureBounds();
     const QPoint pos(qBound(bounds.left(), point.x(), bounds.right()),
                      qBound(bounds.top(), point.y(), bounds.bottom()));
     if (m_pendingClick) {
@@ -430,14 +451,41 @@ void SelectionWidget::dragTo(const QPoint& point)
     m_dragStartPos = pos;
 }
 
+void SelectionWidget::setBorder(const QColor& color, int width)
+{
+    m_border = color;
+    m_borderWidth = width;
+}
+
+void SelectionWidget::drawBorder(QPainter& painter, const QRect& area) const
+{
+    if (area.isEmpty() || !m_border.alpha()) {
+        return;
+    }
+    // A single inside fill keeps translucent corners uniform, even when the
+    // chosen thickness is larger than half of a tiny selection.
+    const int w = m_borderWidth;
+    const auto inner = area.adjusted(w, w, -w, -w);
+    painter.save();
+    if (!inner.isEmpty()) {
+        painter.setClipRegion(QRegion(area) - inner, Qt::IntersectClip);
+    }
+    painter.fillRect(area, m_border);
+    painter.restore();
+}
+
+QRect SelectionWidget::captureBounds() const
+{
+    return m_bounds.isValid() ? m_bounds : parentWidget()->rect();
+}
+
 void SelectionWidget::paintEvent(QPaintEvent*)
 {
     QPainter p(this);
     if (!p.isActive()) {
         return;
     }
-    p.setPen(QPen(m_color, 2));
-    p.drawRect(m_selectionRect.adjusted(1, 1, 0, 0));
+    drawBorder(p, m_selectionRect);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(QPen(m_color.darker(122), 1.5));
     p.setBrush(Qt::white);
@@ -464,6 +512,7 @@ void SelectionWidget::showEvent(QShowEvent*)
 void SelectionWidget::hideEvent(QHideEvent*)
 {
     m_selectionRect = {};
+    m_bounds = {};
     m_pressed = false;
     m_keySettleTimer.stop();
     if (!m_regions.isEmpty()) {
@@ -476,6 +525,7 @@ void SelectionWidget::hideEvent(QHideEvent*)
 void SelectionWidget::updateColor(const QColor& c)
 {
     m_color = c;
+    m_border = c;
 }
 
 void SelectionWidget::moveLeft()
@@ -606,10 +656,12 @@ void SelectionWidget::updateCursor()
 
 QRect SelectionWidget::boundedMove(QRect target) const
 {
-    const auto bounds = parentWidget()->rect();
+    const auto bounds = captureBounds();
     target.setSize(target.size().boundedTo(bounds.size()));
-    target.moveLeft(qBound(0, target.left(), bounds.width() - target.width()));
-    target.moveTop(qBound(0, target.top(), bounds.height() - target.height()));
+    target.moveLeft(qBound(
+      bounds.left(), target.left(), bounds.right() + 1 - target.width()));
+    target.moveTop(qBound(
+      bounds.top(), target.top(), bounds.bottom() + 1 - target.height()));
     return target;
 }
 
@@ -617,7 +669,7 @@ void SelectionWidget::setGeometryByKeyboard(const QRect& r)
 {
     const auto rectangle = r.size() == m_selectionRect.size()
                              ? boundedMove(r)
-                             : r.intersected(parentWidget()->rect());
+                             : r.intersected(captureBounds());
     if (rectangle.isEmpty() || rectangle == m_selectionRect) {
         return;
     }

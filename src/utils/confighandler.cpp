@@ -147,6 +147,12 @@ static QMap<class QString, QSharedPointer<ValueHandler>>
     OPTION("insecurePixelate"            ,Bool               ( false         )),
 #if defined(Q_OS_WIN)
     OPTION("snapToWindow"                ,Bool               ( true          )),
+    OPTION("allowCrossScreenSelection"   ,Bool               ( true          )),
+    OPTION("rightClickToCancel"          ,Bool               ( true          )),
+    OPTION("selectAllScreens"            ,Bool               ( false         )),
+    OPTION("selectionBorderColor"        ,Color              ( QColor{}      )),
+    OPTION("selectionBorderWidth"        ,BoundedInt         ( 1, 12, 2      )),
+    OPTION("selectionBorderOpacity"      ,BoundedInt         ( 0, 255, 255   )),
     // Not visible on settings dialog
     OPTION("ignorePrntScrForcesSnipping" ,Bool               ( false         )),
 #endif
@@ -268,6 +274,13 @@ QSettings& ConfigHandler::preferences()
     }();
     static QSettings settings(path, QSettings::IniFormat);
     return settings;
+}
+
+QColor ConfigHandler::selectionBorderColor()
+{
+    const auto color =
+      value(QStringLiteral("selectionBorderColor")).value<QColor>();
+    return color.isValid() ? color : uiColor();
 }
 #endif
 
@@ -526,6 +539,12 @@ done:
 QString ConfigHandler::shortcut(const QString& actionName)
 {
     QString setting = CONFIG_GROUP_SHORTCUTS "/" + actionName;
+#ifdef Q_OS_WIN
+    // Removing a shortcut from the editable INI restores its built-in value.
+    // Old tool state must not override a removed or explicitly disabled key.
+    const auto raw = preferences().value(setting);
+    return valueHandler(setting)->value(raw).toString();
+#else
     QString shortcut = value(setting).toString();
     if (!m_settings.contains(setting)) {
         // The action uses a shortcut that is a sparkshot default
@@ -541,6 +560,7 @@ QString ConfigHandler::shortcut(const QString& actionName)
         m_settings.endGroup();
     }
     return shortcut;
+#endif
 }
 
 void ConfigHandler::setValue(const QString& key, const QVariant& value)

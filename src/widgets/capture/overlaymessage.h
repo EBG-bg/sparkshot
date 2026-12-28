@@ -27,6 +27,7 @@ public:
     static void pop();
     static void setVisibility(bool visible);
     static OverlayMessage* instance();
+    void setTargetArea(const QRect& area);
 
     static void pushKeyMap(const QList<std::pair<QString, QString>>& map);
     static QString compileFromKeyMap(

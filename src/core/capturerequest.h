@@ -48,7 +48,8 @@ public:
     void removeTask(ExportTask task);
     void addSaveTask(const QString& path = QString());
     void addPinTask(const QRect& pinWindowGeometry);
-    void setInitialSelection(const QRect& selection);
+    void setInitialSelection(const QRect& selection, bool cached = false);
+    bool hasCachedSelection() const { return m_cachedSelection; }
     void setSelectedMonitor(int monitorIndex);
     int selectedMonitor() const;
     bool hasSelectedMonitor() const;
@@ -60,6 +61,7 @@ private:
     ExportTask m_tasks;
     QVariant m_data;
     QRect m_pinWindowGeometry, m_initialSelection;
+    bool m_cachedSelection = false;
     int m_selectedMonitor;
     bool m_hasSelectedMonitor;
 

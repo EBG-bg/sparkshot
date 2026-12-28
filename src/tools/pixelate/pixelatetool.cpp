@@ -44,7 +44,7 @@ QString PixelateTool::description() const
 
 QRect PixelateTool::boundingRect() const
 {
-    return QRect(points().first, points().second).normalized();
+    return pointBounds();
 }
 
 CaptureTool* PixelateTool::copy(QObject* parent)

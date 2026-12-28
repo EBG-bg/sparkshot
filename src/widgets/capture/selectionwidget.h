@@ -5,6 +5,7 @@
 
 #include <QTimer>
 #include <QWidget>
+#include <optional>
 
 class SelectionWidget : public QWidget
 {
@@ -29,6 +30,15 @@ public:
     SideType getMouseSide(const QPoint& mousePos) const;
     void setWindowRegions(const QList<QRect>& regions, const QPoint& cursor);
     QRect preview() const { return m_preview; }
+    void previewAt(const QPoint& pos);
+    void setBorder(const QColor& color, int width);
+    void drawBorder(QPainter& painter, const QRect& area) const;
+    void setCaptureBounds(const QRect& bounds) { m_bounds = bounds; }
+    QRect captureBounds() const;
+    QPoint cursorPosition(const QPoint& fallback) const
+    {
+        return m_eventPosition.value_or(fallback);
+    }
 
     void setIgnoreMouse(bool ignore);
     void setIdleCentralCursor(const QCursor& cursor);
@@ -71,7 +81,6 @@ public slots:
     void symResizeDown();
 
 private:
-    void previewAt(const QPoint& pos);
     void dragTo(const QPoint& pos);
     QList<QRect> m_regions;
     QRect m_preview;
@@ -84,8 +93,12 @@ private:
 
     QTimer m_keySettleTimer;
     QRect m_selectionRect;
+    QRect m_bounds;
+    std::optional<QPoint> m_eventPosition;
 
     QColor m_color;
+    QColor m_border;
+    int m_borderWidth = 2;
     QPoint m_areaOffset;
     QPoint m_handleOffset;
 

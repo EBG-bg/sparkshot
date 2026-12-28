@@ -49,7 +49,7 @@ void RectangleTool::process(QPainter& painter, const QPixmap& pixmap)
       QPen(color(), size(), Qt::SolidLine, Qt::SquareCap, Qt::RoundJoin));
     painter.setBrush(QBrush(color()));
     if (size() == 0) {
-        painter.drawRect(QRect(points().first, points().second));
+        painter.drawRect(pointBounds());
     } else {
         QPainterPath path;
         int offset =

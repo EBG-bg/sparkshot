@@ -1,12 +1,14 @@
 # SparkShot 📸
 
-**按 Ctrl+Alt+A 截图，单击选窗口，拖动自由框选。在选区下方就能画图、写字和打码。**
+**按 Ctrl+Alt+A 截图，单击选窗口，也能跨屏拖出一张图。在选区下方就能画图、写字和打码。**
 
 SparkShot 是一款简洁高效的 Windows 截图工具，基于 [Flameshot](https://github.com/flameshot-org/flameshot) 独立维护。项目更新很少，优先做好日常截图和标注。
 
 **Windows x64 · v1.0.0**　[下载安装包](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.0/SparkShot-1.0.0-win64.msi) · [下载便携版](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.0/sparkshot-1.0.0-win64.zip) · [发布说明和校验值](https://github.com/EBG-bg/sparkshot/releases/tag/v1.0.0)
 
-安装后从开始菜单打开 SparkShot。便携版请先完整解压，再运行 `bin` 里的 `sparkshot.exe`。首次启动默认开启开机自启。已有测试版的用户请先从托盘退出旧版，保留自己的 `sparkshot.ini` 和 `data` 文件夹。
+安装后从开始菜单打开 SparkShot。便携版请先完整解压，再运行 `bin` 里的 `sparkshot.exe`。首次启动默认开启开机自启。要换快捷键、改语言或关闭自启，请看[配置文件在哪](#配置文件在哪)。
+
+升级时先从托盘退出旧版，保留自己的 `sparkshot.ini` 和 `data` 文件夹。便携版建议解压到新目录，再把这两项复制到新版 `sparkshot.exe` 旁。
 
 ![用矩形和箭头标注示例图表，工具条下方展开了画笔色板和粗细调节](docs/sparkshot.png)
 
@@ -17,9 +19,17 @@ SparkShot 是一款简洁高效的 Windows 截图工具，基于 [Flameshot](htt
 3. 选中马赛克后拖出遮盖范围。用滚轮、滑块或数字键调节强度，数值越大，方块越大。
 4. 双击选区或点 **复制**。需要保留在桌面上时，点图钉。要退出常驻程序，右键单击托盘图标，选择 **退出**。
 
+### 把两块屏幕上的内容截成一张图
+
+**在一块屏幕上按住鼠标左键，拖到另一块屏幕再松开。** 可以直接标注、复制或保存整张图。快捷键、单击托盘图标和延时截图都支持跨屏。显示器错开时，选区内没有屏幕覆盖的部分会保持透明。保存为 **PNG** 能保留透明区域，JPEG 不支持透明。
+
+- **重新选范围**　按 **Ctrl+Backspace**，在任一屏重新框选。按 **Ctrl+A** 默认选中当前屏幕。
+- **取消截图**　鼠标在哪块屏幕都能按 **Esc**。正在标注时，先按 Esc 收起选项或退出工具。没在编辑时，也可右键单击空白处取消截图，右键点工具或标注仍能调整选项。
+- **只截一块屏幕**　将 `allowCrossScreenSelection` 改为 `false`，框选前仍能移动鼠标换屏，拖动后限定在这一屏。想每次先手动选屏，可将 `captureActiveMonitor` 改为 `false`，单击缩略图或按图上的数字键选屏。
+
 ### 🕒 截取右键菜单或悬停提示
 
-右键单击托盘图标，选择 **延时截图**，再选 1、3、5、10、30 或 60 秒。展开想截的菜单，把鼠标留在目标屏幕上。到时间后照常框选、标注和复制。
+右键单击托盘图标，选择 **延时截图**，默认可选 1、3、5、10、30 或 60 秒，也可以[自定义延时秒数](#自定义延时秒数)。展开想截的菜单，把鼠标留在目标屏幕上。到时间后照常框选、标注和复制。
 
 倒计时期间可以在托盘菜单里选择 **取消延时截图**。重新选择秒数会从头计时。按 **Ctrl+Alt+A** 或单击托盘图标会立即截图，同时取消倒计时。
 
@@ -35,10 +45,12 @@ SparkShot 是一款简洁高效的 Windows 截图工具，基于 [Flameshot](htt
 
 | 想做什么 | 默认按键 |
 | --- | --- |
-| 画笔、箭头、矩形框、实心矩形 | `P`、`A`、`S`、`R` |
-| 文字、马赛克 | `T`、`B` |
+| 画笔、直线、箭头 | `P`、`D`、`A` |
+| 矩形框、实心矩形、椭圆 | `S`、`R`、`C` |
+| 荧光笔、文字、马赛克、反色 | `M`、`T`、`B`、`I` |
 | 展开或收起工具选项、从截图取色 | `空格`、`G` |
-| 全选、移动选区、调整大小 | `Ctrl+A`、方向键、`Shift+方向键` |
+| 全选、切换到移动选区工具 | `Ctrl+A`、`Ctrl+M` |
+| 移动选区、调整大小 | 方向键、`Shift+方向键` |
 | 完成文字输入、删除选中的标注 | `Ctrl+Enter`、`Delete` |
 | 撤销、重做 | `Ctrl+Z`、`Ctrl+Shift+Z` |
 | 复制、保存 | `Ctrl+C`、`Ctrl+S` |
@@ -46,18 +58,81 @@ SparkShot 是一款简洁高效的 Windows 截图工具，基于 [Flameshot](htt
 
 再点一次当前工具即可退出绘制。此时可以拖动已有标注，双击文字修改内容，或右键点标注来调整颜色、粗细和前后顺序。
 
-## 调整设置
+## 配置文件在哪
 
-用记事本打开 `sparkshot.ini`，改等号右侧的值并保存。截图快捷键会在保存后自动更新，不必重启。
+| 版本 | 配置文件 | 怎么找 |
+| --- | --- | --- |
+| 便携版 ZIP | `bin\sparkshot.ini` | 解压后就有，和 `sparkshot.exe` 放在一起。旧版没有 `bin` 时，直接看程序所在文件夹。 |
+| 安装版 MSI | `文档\SparkShot\sparkshot.ini` | 首次启动后按 **Win+R**，输入 `shell:Personal` 打开当前的“文档”，再进入 `SparkShot`。文档移到 OneDrive 或其他盘也适用。 |
 
-| Windows 版本 | 配置文件 |
+启动时若缺少 `sparkshot.ini`，程序会用内置模板新建，已有文件会保留。如果默认位置无法新建文件，程序会改用 `%LOCALAPPDATA%` 下的应用配置目录。
+
+**找不到文件时**，用资源管理器进入 `sparkshot.exe` 所在文件夹，在地址栏输入 `powershell` 并回车，再运行 `.\sparkshot.exe config`，即可打开这个版本使用的配置。
+
+只需用记事本编辑 **`sparkshot.ini`**。程序旁的 [`sparkshot.ini.example`](sparkshot.ini.example) 是示例模板。结束截图时，画笔颜色、粗细等会自动保存到配置旁的 `data\state.ini`，你写的设置和注释都会保留。
+
+**旧配置缺少新选项时**，保留原文件，只从新版示例里复制需要的几行。快捷键放在 `[Shortcuts]` 下，跨屏、放大镜等设置放在 `[General]` 下，延时秒数放在 `[CaptureDelays]` 下。已有的设置直接改值，分组名和设置名都只写一次。
+
+### 自定义延时秒数
+
+在 `sparkshot.ini` 末尾找到 `[CaptureDelays]`，**每行写一个正整数**，单位是秒。直接增删数字或调整行序即可，不用写 `s`、逗号或等号。旧配置没有这个分组时，可把下面这段加到文件末尾。
+
+```ini
+[CaptureDelays]
+1
+3
+5
+10
+30
+60
+```
+
+例如在 `5` 和 `10` 之间插入一行 `8`，按 **Ctrl+S** 保存。下次右键打开托盘菜单，**延时截图** 里就会多出 `8s`。正在进行的倒计时不受影响。
+
+菜单按行序显示，重复秒数只保留第一次。空行、注释和无效值会跳过。删掉整个分组或没有有效秒数时，菜单恢复上面的六档默认值。
+
+### 改快捷键和界面语言
+
+保留英文分组名和等号左边的设置名，只改右边的值，按 **Ctrl+S** 保存。以 `;` 开头的简体中文是注释。开关用 `true` 开启、`false` 关闭。
+
+- **全局截图键**　在 `[Shortcuts]` 下修改 `TAKE_SCREENSHOT=Ctrl+Alt+A`，保存后自动生效。鼠标悬停在托盘图标上可查看当前快捷键。新键被占用时，程序会保留原来可用的键。首次启动就有冲突时，可先单击托盘图标截图。
+- **标注和选区快捷键**　在 `[Shortcuts]` 下改，下一次截图生效。例如 `TYPE_DRAWER=D` 画直线，`TYPE_SELECT_ALL=Ctrl+A` 全选，`TYPE_CANCEL=Ctrl+Backspace` 重新框选。序号默认没有快捷键，可加 `TYPE_CIRCLECOUNT=N`。避免给两个操作分配同一个键。
+- **停用快捷键**　保留等号，清空右边的值。例如 `TAKE_SCREENSHOT=` 停用全局截图键，仍可单击托盘图标截图。`TYPE_PENCIL=无` 只停用画笔快捷键，工具条上的画笔仍能用。填 `none` 也行，大小写不限。**删除整行会恢复默认键**。Esc 保留给取消操作。
+- **界面语言**　新配置默认使用简体中文。要切换语言，修改 `[General]` 下的 `uiLanguage=zh_CN`，旧配置缺少这行时可自行补上。`auto` 跟随系统，`en` 选英语，`zh_TW` 选繁体中文。更多代码见程序旁 `translations` 文件夹里的 `Internationalization_语言代码.qm`。未翻译的内容可能显示英文，配置注释始终保留简体中文。
+- **开机启动**　将 `[General]` 下的 `startupLaunch` 改为 `false` 即可关闭。
+
+改完界面语言或开机启动，右键单击托盘图标，选择 **退出**，再打开 SparkShot。
+
+### 调整截图和标注
+
+以下设置都放在 `[General]` 下，保存后下次截图生效。
+
+| 默认设置 | 调整效果 |
 | --- | --- |
-| 便携版 | `sparkshot.exe` 所在文件夹里的 `sparkshot.ini` |
-| 安装版 | `文档\SparkShot\sparkshot.ini` |
+| `allowCrossScreenSelection=true` | 允许跨屏拖选成一张图。关闭后每次只框选一屏。 |
+| `captureActiveMonitor=true` | 从鼠标所在屏幕开始。关闭后先手动选一屏，只截选定的屏幕。 |
+| `selectAllScreens=false` | 全选默认只选当前屏。开启后，跨屏模式下全选所有屏幕。 |
+| `rightClickToCancel=true` | 没在编辑时，右键单击空白处取消截图。 |
+| `snapToWindow=true` | 单击选中窗口。关闭后仍能拖动框选。 |
+| `copyOnDoubleClick=true` | 双击选区复制到剪贴板。 |
+| `showMagnifier=false` | 改为 `true`，框选时在鼠标旁显示放大镜。 |
+| `squareMagnifier=false` | 放大镜默认是圆形。开启后改为方形。 |
+| `showSelectionGeometry=4` | 选区尺寸和坐标提示的位置。0 关闭，1 左上，2 左下，3 右上，4 右下，5 居中。 |
+| `showSelectionGeometryHideTime=3000` | 停止调整选区后，提示保留 3000 毫秒（3 秒）。设为 `0` 不自动隐藏。 |
+| `contrastOpacity=64` | 选区外压暗约 25%。设为 `0` 不压暗，`255` 全黑。 |
+| `uiColor=#9CCFF5`、`contrastUiColor=#4F86C6` | 分别调整主题色、浅色界面中选中工具的强调色。 |
+| `drawPixelateSize=20` | 每次截图的马赛克初始强度，范围 1 到 50。数值越大，方块越大。 |
 
-改 `Shortcuts` 里的 `TAKE_SCREENSHOT=Ctrl+Alt+A` 可以换全局截图键。分号开头的中文是注释，应用不会把这些说明覆盖掉。其他常用项包括窗口预选、默认屏幕、开机启动和马赛克强度。如果提示快捷键被占用，先取消另一个程序的同键绑定，再保存文件。
+同一项以 `sparkshot.ini` 为准。想让马赛克记住上次调的强度，可在 `drawPixelateSize=20` 行首加 `;`，让程序读取自动保存的值。
 
-首次运行会在配置目录创建中文模板。想关闭开机启动，可将 `startupLaunch` 改为 `false`，保存后退出并重新打开 SparkShot。画笔颜色、粗细等使用记录会在结束截图时保存到同一目录的 `data` 文件夹。
+### 改预选和选区的边框
+
+预选窗口和框选区域都在内侧描边，边框不会出现在成图中。颜色默认跟随主题色 `uiColor`。想单独改成橙色，可在 `[General]` 下写入 `selectionBorderColor=#FF8800`，或去掉示例中这行开头的 `;`。删掉这行即可恢复跟随主题色。
+
+| 默认设置 | 调整效果 |
+| --- | --- |
+| `selectionBorderWidth=2` | 粗细可设为 1 到 12 个逻辑像素，会随 Windows 显示缩放调整。 |
+| `selectionBorderOpacity=255` | 不透明度从 0 到 255。0 全透明，128 约半透明，255 完全不透明。 |
 
 ## 从源码构建
 

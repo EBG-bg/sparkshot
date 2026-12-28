@@ -38,7 +38,7 @@ QString InvertTool::description() const
 
 QRect InvertTool::boundingRect() const
 {
-    return QRect(points().first, points().second).normalized();
+    return pointBounds();
 }
 
 CaptureTool* InvertTool::copy(QObject* parent)

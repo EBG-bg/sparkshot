@@ -144,9 +144,9 @@ CaptureWidget* Flameshot::gui(const CaptureRequest& req)
 
     CaptureRequest request = req;
     if (request.captureMode() == CaptureRequest::GRAPHICAL_MODE &&
-        request.initialSelection().isNull() &&
+        request.initialSelection().isNull() && !request.hasCachedSelection() &&
         ConfigHandler().saveLastRegion()) {
-        request.setInitialSelection(getLastRegion());
+        request.setInitialSelection(getLastRegion(), true);
     }
 
 #if defined(Q_OS_MACOS)
@@ -184,7 +184,7 @@ CaptureWidget* Flameshot::gui(const CaptureRequest& req)
         m_captureWindow = new CaptureWidget(request);
 
 #ifdef Q_OS_WIN
-        m_captureWindow->show();
+        m_captureWindow->showCapture();
 #elif defined(Q_OS_MACOS)
         if (ConfigHandler().useNativeFullscreen()) {
             m_captureWindow->showFullScreen();
@@ -221,7 +221,7 @@ void Flameshot::screen(CaptureRequest req, const int screenNumber)
         if (ok) {
             QScreen* selectedScreen = grabber.getSelectedScreen();
             if (selectedScreen) {
-                geometry = ScreenGrabber().screenGeometry(selectedScreen);
+                geometry = selectedScreen->geometry();
             } else {
                 ok = false;
             }
@@ -235,7 +235,7 @@ void Flameshot::screen(CaptureRequest req, const int screenNumber)
         QScreen* screen = qApp->screens()[screenNumber];
         p = ScreenGrabber().grabScreen(screen, ok);
         if (ok) {
-            geometry = ScreenGrabber().screenGeometry(screen);
+            geometry = screen->geometry();
         }
     }
 

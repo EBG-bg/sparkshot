@@ -72,6 +72,14 @@ OverlayMessage* OverlayMessage::instance()
     return m_instance;
 }
 
+void OverlayMessage::setTargetArea(const QRect& area)
+{
+    if (m_targetArea != area) {
+        m_targetArea = area;
+        updateGeometry();
+    }
+}
+
 void OverlayMessage::pushKeyMap(const QList<std::pair<QString, QString>>& map)
 {
     push(compileFromKeyMap(map));

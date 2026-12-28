@@ -4,6 +4,8 @@
 #include "trayicon.h"
 #include "core/flameshot.h"
 #include "core/flameshotdaemon.h"
+#include "utils/capturedelays.h"
+#include "utils/confighandler.h"
 #include "utils/globalvalues.h"
 
 #include <QAction>
@@ -81,17 +83,32 @@ void TrayIcon::initMenu()
     auto* cancel = m_menu->addAction(tr("Cancel delayed capture"));
     cancel->setVisible(false);
 
+#ifdef Q_OS_WIN
+    const auto config = ConfigHandler::preferences().fileName();
+#else
+    const auto config = QStringLiteral(":/sparkshot.ini.example");
+#endif
+    // Reload on opening the tray menu. Editing presets never restarts
+    // a countdown that the user has already selected.
+    const auto populate = [delays, config] {
+        const auto presets = readCaptureDelays(config);
+        delays->clear();
+        for (int seconds : presets) {
+            delays->addAction(QStringLiteral("%1s").arg(seconds))
+              ->setData(seconds);
+        }
+    };
+    populate();
+    connect(m_menu, &QMenu::aboutToShow, delays, populate);
+
     // Keep a single pending capture. A new choice restarts the countdown.
     auto* timer = new QTimer(this);
     timer->setSingleShot(true);
     timer->setTimerType(Qt::PreciseTimer);
-    for (int seconds : { 1, 3, 5, 10, 30, 60 }) {
-        auto* action = delays->addAction(QStringLiteral("%1s").arg(seconds));
-        connect(action, &QAction::triggered, this, [timer, cancel, seconds] {
-            timer->start(seconds * 1000);
-            cancel->setVisible(true);
-        });
-    }
+    connect(delays, &QMenu::triggered, this, [timer, cancel](QAction* action) {
+        timer->start(action->data().toInt() * 1000);
+        cancel->setVisible(true);
+    });
     const auto clearDelay = [timer, cancel] {
         timer->stop();
         cancel->setVisible(false);

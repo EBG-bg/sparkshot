@@ -17,6 +17,7 @@ public:
 
     CaptureTool* copy(QObject* parent = nullptr) override;
     QRect lastSegmentBounds() const;
+    const QVector<QPoint>& points() const { return m_points; }
 
     void process(QPainter& painter, const QPixmap& pixmap) override;
     void paintMousePreview(QPainter& painter,

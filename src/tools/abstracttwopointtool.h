@@ -38,6 +38,7 @@ private:
     QPoint adjustedVector(QPoint v) const;
 
 protected:
+    QRect pointBounds() const;
     void copyParams(const AbstractTwoPointTool* from, AbstractTwoPointTool* to);
     void setPadding(int padding) { m_padding = padding; };
 

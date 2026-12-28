@@ -14,8 +14,6 @@ struct CaptureContext
 {
     // screenshot with modifications
     QPixmap screenshot;
-    // unmodified screenshot
-    QPixmap origScreenshot;
     // Selection area
     QRect selection;
     // Selected tool color

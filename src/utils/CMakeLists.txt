@@ -12,6 +12,8 @@ target_sources(
 target_sources(
   flameshot
   PRIVATE abstractlogger.cpp
+          capturedelays.cpp
+          capturedelays.h
           filenamehandler.cpp
           screengrabber.cpp
           monitorpreview.cpp
@@ -39,6 +41,7 @@ ENDIF()
 IF (WIN32)
   target_sources(
     flameshot
-    PRIVATE winlnkfileparse.cpp
+    PRIVATE winlnkfileparse.cpp windowscapture.cpp windowscapture.h
   )
+  target_link_libraries(flameshot gdi32 user32)
 ENDIF()

@@ -6,9 +6,8 @@
 #include <QList>
 #include <QRect>
 
-class QScreen;
-
 namespace WindowRegions {
-// Front to back, in coordinates local to the capture overlay.
-QList<QRect> snapshot(const QScreen& screen);
+// Front to back in native desktop pixels, then one fallback per display.
+QList<QRect> snapshotDesktop(const QList<QRect>& nativeScreens,
+                             bool spanScreens);
 }

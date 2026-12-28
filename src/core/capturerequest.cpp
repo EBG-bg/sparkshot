@@ -73,9 +73,10 @@ void CaptureRequest::addPinTask(const QRect& pinWindowGeometry)
     m_pinWindowGeometry = pinWindowGeometry;
 }
 
-void CaptureRequest::setInitialSelection(const QRect& selection)
+void CaptureRequest::setInitialSelection(const QRect& selection, bool cached)
 {
     m_initialSelection = selection;
+    m_cachedSelection = cached;
 }
 
 void CaptureRequest::setSelectedMonitor(int monitorIndex)

@@ -207,13 +207,24 @@ KeySequence::KeySequence(const QKeySequence& fallback)
   : m_fallback(fallback)
 {}
 
-bool KeySequence::check(const QVariant& val)
+bool KeySequence::isDisabled(const QVariant& val)
 {
-    QString str = val.toString();
-    if (!str.isEmpty() && QKeySequence(str).toString().isEmpty()) {
+    // A missing key or malformed INI value can also convert to an empty string.
+    if (val.typeId() != QMetaType::QString) {
         return false;
     }
-    return true;
+    const auto text = val.toString().trimmed();
+    return text.isEmpty() || text == QStringLiteral("\u65e0") ||
+           text.compare(QStringLiteral("none"), Qt::CaseInsensitive) == 0;
+}
+
+bool KeySequence::check(const QVariant& val)
+{
+    if (isDisabled(val)) {
+        return true;
+    }
+    const QKeySequence key(val.toString().trimmed());
+    return !key.toString().isEmpty() && key != QKeySequence(Qt::Key_Escape);
 }
 
 QVariant KeySequence::fallback()
@@ -237,7 +248,10 @@ QVariant KeySequence::representation(const QVariant& val)
 
 QVariant KeySequence::process(const QVariant& val)
 {
-    QString str(val.toString());
+    if (isDisabled(val)) {
+        return QString();
+    }
+    QString str = val.toString().trimmed();
     if (str == "Enter") {
         return QKeySequence(Qt::Key_Return).toString();
     }

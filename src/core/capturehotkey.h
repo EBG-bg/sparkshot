@@ -27,4 +27,5 @@ private:
     QFileSystemWatcher m_watcher;
     QTimer m_saveTimer;
     QHotkey* m_key = nullptr;
+    bool m_disabled = false;
 };

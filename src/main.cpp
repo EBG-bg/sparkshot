@@ -515,7 +515,7 @@ int main(int argc, char* argv[])
             auto selectionRegion = Region().value(region).toRect();
             req.setInitialSelection(selectionRegion);
         } else if (useLastRegion) {
-            req.setInitialSelection(getLastRegion());
+            req.setInitialSelection(getLastRegion(), true);
         }
         if (clipboard) {
             req.addTask(CaptureRequest::COPY);

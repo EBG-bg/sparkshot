@@ -151,6 +151,7 @@ class KeySequence : public ValueHandler
 {
 public:
     KeySequence(const QKeySequence& fallback = {});
+    static bool isDisabled(const QVariant& val);
     bool check(const QVariant& val) override;
     QVariant fallback() override;
     QString expected() override;

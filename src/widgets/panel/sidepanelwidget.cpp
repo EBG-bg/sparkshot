@@ -258,9 +258,11 @@ void SidePanelWidget::showForButton(const QRect& anchor,
                                     bool open,
                                     int layer,
                                     int layerCount,
-                                    bool preferBelow)
+                                    bool preferBelow,
+                                    const QRect& screen)
 {
     m_anchor = anchor;
+    m_screen = screen;
     m_preferBelow = preferBelow;
     const auto type = tool ? tool->type() : CaptureTool::NONE;
     const bool mosaic = type == CaptureTool::TYPE_PIXELATE;
@@ -338,7 +340,9 @@ void SidePanelWidget::setExpanded(bool open)
 
 void SidePanelWidget::positionPopup()
 {
-    const QRect bounds = parentWidget()->rect().adjusted(4, 4, -4, -4);
+    const QRect bounds =
+      (m_screen.isValid() ? m_screen : parentWidget()->rect())
+        .adjusted(4, 4, -4, -4);
     if (m_palette && !m_palette->isHidden()) {
         auto* strip = m_palette->layout();
         const int available = bounds.width() -

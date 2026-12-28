@@ -4,6 +4,7 @@
 #include "capturehotkey.h"
 #include "qhotkey.h"
 #include "utils/confighandler.h"
+#include "utils/valuehandler.h"
 
 #include <QFileInfo>
 
@@ -33,7 +34,7 @@ void CaptureHotkey::start()
 void CaptureHotkey::reload()
 {
     auto& ini = ConfigHandler::preferences();
-    if (!QFileInfo::exists(ini.fileName()) && m_key) {
+    if (!QFileInfo::exists(ini.fileName()) && (m_key || m_disabled)) {
         return;
     }
     if (m_watcher.files().isEmpty()) {
@@ -42,10 +43,20 @@ void CaptureHotkey::reload()
     ini.sync();
     const auto raw =
       ini.value("Shortcuts/TAKE_SCREENSHOT", QStringLiteral("Ctrl+Alt+A"));
+    if (KeySequence::isDisabled(raw)) {
+        if (!m_disabled) {
+            delete m_key;
+            m_key = nullptr;
+            m_disabled = true;
+            emit changed(QString());
+        }
+        return;
+    }
     const QString text = raw.toString().trimmed();
     const auto sequence =
       QKeySequence::fromString(text, QKeySequence::PortableText);
     if (raw.typeId() != QMetaType::QString || sequence.count() != 1 ||
+        sequence == QKeySequence(Qt::Key_Escape) ||
         sequence[0].key() == Qt::Key_unknown || sequence.toString().isEmpty()) {
         reportError(tr("Invalid shortcut in sparkshot.ini. Try Ctrl+Alt+A."));
         return;
@@ -63,6 +74,7 @@ void CaptureHotkey::reload()
     connect(candidate, &QHotkey::activated, this, &CaptureHotkey::activated);
     delete m_key;
     m_key = candidate;
+    m_disabled = false;
     emit changed(sequence.toString());
 }
 

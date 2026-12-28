@@ -33,7 +33,8 @@ public:
                        bool expanded,
                        int layer,
                        int layerCount,
-                       bool preferBelow);
+                       bool preferBelow,
+                       const QRect& screen = {});
     bool expanded() const;
 
 signals:
@@ -64,6 +65,7 @@ private:
     QPixmap* m_screenshot;
     QVBoxLayout* m_layout;
     QRect m_anchor;
+    QRect m_screen;
     bool m_preferBelow = false;
     int m_sizeOffset = 0;
     QColor m_color;

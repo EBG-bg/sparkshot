@@ -174,6 +174,12 @@ public:
 #ifdef Q_OS_WIN
     static QSettings& preferences();
     CONFIG_GETTER(snapToWindow, bool)
+    CONFIG_GETTER(allowCrossScreenSelection, bool)
+    CONFIG_GETTER(rightClickToCancel, bool)
+    CONFIG_GETTER(selectAllScreens, bool)
+    QColor selectionBorderColor();
+    CONFIG_GETTER(selectionBorderWidth, int)
+    CONFIG_GETTER(selectionBorderOpacity, int)
 #endif
 
     // GENERIC GETTERS AND SETTERS

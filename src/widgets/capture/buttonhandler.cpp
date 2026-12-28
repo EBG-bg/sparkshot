@@ -131,12 +131,13 @@ void ButtonHandler::layoutButtons(int availableWidth)
     }
 }
 
-void ButtonHandler::updatePosition(const QRect& selection)
+void ButtonHandler::updatePosition(const QRect& selection, const QRect& screen)
 {
     if (m_buttons.isEmpty()) {
         return;
     }
-    const QRect bounds = parentWidget()->rect().adjusted(4, 4, -4, -4);
+    const QRect bounds = (screen.isValid() ? screen : parentWidget()->rect())
+                           .adjusted(4, 4, -4, -4);
     layoutButtons(bounds.width());
     const QRect target = selection.normalized().intersected(bounds);
     const int left = target.width() >= width()

@@ -15,15 +15,20 @@
 #include "tools/capturetool.h"
 #include "utils/confighandler.h"
 #include "widgets/capture/buttonhandler.h"
+#include "widgets/capture/canvasbackup.h"
 #include "widgets/capture/capturetoolbutton.h"
 #include "widgets/capture/capturetoolobjects.h"
 #include "widgets/capture/magnifierwidget.h"
 #include "widgets/capture/selectionwidget.h"
+#include "widgets/capture/sizeindicator.h"
+#ifdef Q_OS_WIN
+#include "widgets/capture/capturescreens.h"
+#endif
 
 #include <QElapsedTimer>
+#include <QImage>
 #include <QMessageBox>
 #include <QPointer>
-#include <QTimer>
 #include <QUndoStack>
 #include <QWidget>
 
@@ -52,6 +57,9 @@ public:
                            QWidget* parent = nullptr);
     ~CaptureWidget();
 
+#ifdef Q_OS_WIN
+    void showCapture();
+#endif
     QPixmap pixmap();
     void setCaptureToolObjects(const CaptureToolObjects& captureToolObjects);
 #if !defined(DISABLE_UPDATE_CHECKER)
@@ -86,14 +94,10 @@ private slots:
     void updateActiveLayer(int layer);
     void moveActiveLayer(int offset);
     void selectAll();
-    void xywhTick();
     void onDisplayGridChanged(bool display);
     void onGridSizeChanged(int size);
 
     void startColorGrab();
-
-public:
-    void showxywh();
 
 protected:
     void paintEvent(QPaintEvent* paintEvent) override;
@@ -110,6 +114,14 @@ protected:
     void closeEvent(QCloseEvent* event) override;
 
 private:
+#ifdef Q_OS_WIN
+    CaptureScreens m_screens;
+    bool m_spanScreens = false;
+#endif
+    QRect screenBounds(const QRect& area = {}) const;
+    void positionToolbar();
+    void updateWidgetOffset();
+    QRect selectionPixels() const;
     void pushObjectsStateToUndoStack();
     void releaseActiveTool();
     void uncheckActiveTool();
@@ -126,7 +138,6 @@ private:
     void initButtons();
     void initHelpMessage();
     void initQuitPrompt();
-    void updateSizeIndicator();
     void removeToolObject(int index);
     void updateCursor();
     void updateSelectionState();
@@ -148,9 +159,10 @@ private:
     QRect extendedRect(const QRect& r) const;
     QRect paddedUpdateRect(const QRect& r) const;
     void drawErrorMessage(const QString& msg, QPainter* painter);
-    void drawInactiveRegion(QPainter* painter);
+    void drawInactiveRegion(QPainter& painter, const QRect& dirty);
     void drawToolsData(QRect dirty, int changedLayer = -1);
     void paintTool(CaptureTool* tool, bool top);
+    void saveUnderlay(const QRect& bounds);
     bool restoreUnderlay();
 
     CaptureTool* activeButtonTool() const;
@@ -163,7 +175,7 @@ private:
 
     // Context information
     CaptureContext m_context;
-    QScreen* m_selectedScreen = nullptr;
+    QPointer<QScreen> m_selectedScreen;
 
     // Main ui color
     QColor m_uiColor;
@@ -172,10 +184,6 @@ private:
 
     // Outside selection opacity
     int m_opacity;
-    int m_geometryPosition;
-    int m_geometryTimeout;
-    QRect m_geometryLabel;
-    QString m_geometryText;
     int m_toolSizeByKeyboard;
     QElapsedTimer m_lastDigit;
     QMap<QString, QVariant> m_pendingToolSettings;
@@ -205,6 +213,7 @@ private:
     QRect m_lastPreviewRect;
     QRegion m_lastToolRegion;
     ConfigHandler m_config;
+    SizeIndicator m_sizeIndicator;
     NotifierBox* m_notifierBox;
     HoverEventFilter* m_eventFilter;
     SelectionWidget* m_selection;
@@ -213,16 +222,13 @@ private:
 
     QMap<CaptureTool::Type, CaptureTool*> m_tools;
     CaptureToolObjects m_captureToolObjects;
-    QPixmap m_underlay;
+    CanvasBackup m_originalPixels;
+    QImage m_underlay;
     QRect m_underlayArea;
     CaptureToolObjects m_captureToolObjectsBackup;
 
     QPoint m_mousePressedPos;
     QPoint m_activeToolOffsetToMouseOnStart;
-
-    // XYWH display position and timer
-    bool m_xywhDisplay;
-    QTimer m_xywhTimer;
 
     QUndoStack m_undoStack;
 

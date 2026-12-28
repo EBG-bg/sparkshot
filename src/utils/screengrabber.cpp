@@ -4,7 +4,9 @@
 #include "utils/abstractlogger.h"
 #include "utils/confighandler.h"
 #include "utils/monitorpreview.h"
-#include "utils/systemnotification.h"
+#ifdef Q_OS_WIN
+#include "windowscapture.h"
+#endif
 
 #include <QApplication>
 #include <QEventLoop>
@@ -12,15 +14,14 @@
 #include <QHBoxLayout>
 #include <QImageReader>
 #include <QKeyEvent>
-#include <QLabel>
-#include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
-#include <QProcess>
+#include <QRegion>
 #include <QScreen>
 #include <QTimer>
 #include <QWidget>
 #include <algorithm>
+#include <utility>
 
 #ifdef FLAMESHOT_DEBUG_CAPTURE
 #include <QDebug>
@@ -51,12 +52,11 @@ ScreenGrabber::ScreenGrabber(QObject* parent)
     QImageReader::setAllocationLimit(1024);
 }
 
+#if !defined(Q_OS_MACOS) && !defined(Q_OS_WIN)
 ScreenGrabber::PortalStatus ScreenGrabber::freeDesktopPortal(
   QPixmap& res,
   QString& errorDetail)
 {
-
-#if !(defined(Q_OS_MACOS) || defined(Q_OS_WIN))
     auto* connectionInterface = QDBusConnection::sessionBus().interface();
     auto service = QStringLiteral("org.freedesktop.portal.Desktop");
 
@@ -182,16 +182,10 @@ ScreenGrabber::PortalStatus ScreenGrabber::freeDesktopPortal(
                   .arg(res.devicePixelRatio());
 #endif
     return PortalStatus::Success;
-#else
-    Q_UNUSED(res)
-    Q_UNUSED(errorDetail)
-    return PortalStatus::Failed;
-#endif
 }
 
 QPixmap ScreenGrabber::unixScreenshot(bool& ok)
 {
-#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     QPixmap screenshot;
 
     if (!m_info.waylandDetected() && ConfigHandler().useX11LegacyScreenshot()) {
@@ -225,21 +219,12 @@ QPixmap ScreenGrabber::unixScreenshot(bool& ok)
     }
 
     return screenshot;
-#else
-    ok = false;
-    return QPixmap();
-#endif
 }
 
 QPixmap ScreenGrabber::selectMonitorAndCrop(const QPixmap& fullScreenshot,
                                             bool& ok)
 {
     ok = true;
-#if defined(Q_OS_MACOS)
-    // Avoid showing additional top-level monitor selection UI on macOS
-    // Only screenshot the monitor where the tray activated the screenshot
-    return cropToMonitor(fullScreenshot, 0);
-#else
 
     // If there's only one monitor, skip selection
     const QList<QScreen*> screens = QGuiApplication::screens();
@@ -267,18 +252,26 @@ QPixmap ScreenGrabber::selectMonitorAndCrop(const QPixmap& fullScreenshot,
         // Fall through to manual selection if screen lookup fails
     }
 
+    ok = chooseMonitor(
+      [&](int index) { return cropToMonitor(fullScreenshot, index); });
+    return ok ? cropToMonitor(fullScreenshot, m_selectedMonitor)
+              : fullScreenshot;
+}
+#endif
+
+bool ScreenGrabber::chooseMonitor(const MonitorImage& imageAt)
+{
     if (m_monitorSelectionActive) {
         AbstractLogger::error()
           << tr("Screenshot already in progress, please wait for the current "
                 "screenshot to complete");
-        ok = false;
-        return QPixmap();
+        return false;
     }
 
     m_monitorSelectionActive = true;
     m_selectedMonitor = -1;
     m_userCancelled = false;
-    QWidget* container = createMonitorPreviews(fullScreenshot);
+    QWidget* container = createMonitorPreviews(imageAt);
 
     // Wait for user to select a monitor
     QEventLoop loop;
@@ -291,24 +284,15 @@ QPixmap ScreenGrabber::selectMonitorAndCrop(const QPixmap& fullScreenshot,
     m_highlightedMonitorPreview = -1;
     m_monitorSelectionActive = false;
 
-    if (m_selectedMonitor >= 0) {
-        return cropToMonitor(fullScreenshot, m_selectedMonitor);
-    } else {
-        ok = false;
-        if (m_userCancelled) {
-            AbstractLogger::info() << tr("Screenshot cancelled");
-        }
-        return fullScreenshot;
+    if (m_userCancelled) {
+        AbstractLogger::info() << tr("Screenshot cancelled");
     }
-#endif
+    return m_selectedMonitor >= 0;
 }
 
 QPixmap ScreenGrabber::grabEntireDesktop(bool& ok, int preSelectedMonitor)
 {
     ok = true;
-    int wid = 0;
-    QPixmap screenshot;
-
 #if defined(Q_OS_MACOS)
     QScreen* currentScreen = QGuiAppCurrentScreen().currentScreen();
     if (!currentScreen) {
@@ -323,30 +307,16 @@ QPixmap ScreenGrabber::grabEntireDesktop(bool& ok, int preSelectedMonitor)
         return QPixmap();
     }
     const QRect geom = currentScreen->geometry();
-    screenshot = currentScreen->grabWindow(
-      wid, geom.x(), geom.y(), geom.width(), geom.height());
+    auto screenshot = currentScreen->grabWindow(
+      0, geom.x(), geom.y(), geom.width(), geom.height());
     screenshot.setDevicePixelRatio(currentScreen->devicePixelRatio());
     return screenshot;
 
-#elif defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
-    screenshot = unixScreenshot(ok);
+#elif !defined(Q_OS_WIN)
+    const auto screenshot = unixScreenshot(ok);
     if (!ok) {
         return QPixmap();
     }
-#elif defined(Q_OS_WIN)
-    // Freeze the screen under the pointer before showing or activating any
-    // widget. Grabbing every display first can lose transient pop-up menus.
-    if (preSelectedMonitor < 0 && ConfigHandler().captureActiveMonitor()) {
-        if (auto* screen = QGuiAppCurrentScreen().currentScreen()) {
-            m_selectedMonitor = QGuiApplication::screens().indexOf(screen);
-            screenshot = screen->grabWindow(0);
-            screenshot.setDevicePixelRatio(screen->devicePixelRatio());
-            ok = !screenshot.isNull();
-            return screenshot;
-        }
-    }
-    screenshot = windowsScreenshot(wid);
-#endif
 
     // If monitor was pre-selected skip UI and crop directly
     if (preSelectedMonitor >= 0) {
@@ -356,8 +326,67 @@ QPixmap ScreenGrabber::grabEntireDesktop(bool& ok, int preSelectedMonitor)
             return cropToMonitor(screenshot, preSelectedMonitor);
         }
     }
-
     return selectMonitorAndCrop(screenshot, ok);
+#else
+    // Freeze the requested display before showing any UI. Grabbing every
+    // display first can lose transient pop-up menus.
+    const auto screens = QGuiApplication::screens();
+    if (auto* screen = screens.value(preSelectedMonitor)) {
+        return grabScreen(screen, ok);
+    }
+    if (screens.size() <= 1) {
+        return grabScreen(screens.value(0), ok);
+    }
+    if (ConfigHandler().captureActiveMonitor()) {
+        return grabScreen(QGuiAppCurrentScreen().currentScreen(), ok);
+    }
+    // Use the same frozen native frames for the previews and the result.
+    // This also avoids a desktop-sized allocation just to pick one screen.
+    const auto frames = windowsScreenshots(screens);
+    ok = !frames.isEmpty() &&
+         chooseMonitor([&](int index) { return frames.value(index).image; }) &&
+         m_selectedMonitor < frames.size() &&
+         getSelectedScreen() == screens.value(m_selectedMonitor);
+    return ok ? frames.at(m_selectedMonitor).image : QPixmap();
+#endif
+}
+
+QPixmap ScreenGrabber::compose(const QList<ScreenFrame>& frames,
+                               const QRect& nativeSelection)
+{
+    if (frames.isEmpty() || nativeSelection.isEmpty()) {
+        return {};
+    }
+    QPixmap canvas(nativeSelection.size());
+    if (canvas.isNull()) {
+        return {};
+    }
+    // A fully covered desktop needs neither an alpha channel nor a clear.
+    QRegion gaps(nativeSelection);
+    for (const auto& frame : frames) {
+        gaps -= frame.bounds();
+    }
+    if (!gaps.isEmpty()) {
+        canvas.fill(Qt::transparent);
+    }
+    QPainter painter(&canvas);
+    if (!painter.isActive()) {
+        return {};
+    }
+    painter.setCompositionMode(QPainter::CompositionMode_Source);
+    for (const auto& frame : frames) {
+        const QRect area = nativeSelection.intersected(frame.bounds());
+        if (area.isEmpty()) {
+            continue;
+        }
+        // Explicit, equally sized rectangles copy native pixels 1:1 even
+        // when the source screen has a different device pixel ratio.
+        painter.drawPixmap(area.translated(-nativeSelection.topLeft()),
+                           frame.image,
+                           area.translated(-frame.origin));
+    }
+    painter.end();
+    return canvas;
 }
 
 QPixmap ScreenGrabber::grabFullDesktop(bool& ok)
@@ -391,67 +420,43 @@ QPixmap ScreenGrabber::grabFullDesktop(bool& ok)
 #elif defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     screenshot = unixScreenshot(ok);
 #elif defined(Q_OS_WIN)
-    screenshot = windowsScreenshot(0);
+    screenshot = grabDisplays(QGuiApplication::screens()).image;
+    ok = !screenshot.isNull();
 #endif
 
     return screenshot;
 }
 
-QRect ScreenGrabber::screenGeometry(QScreen* screen)
-{
-    QRect geometry = screen->geometry();
-    if (m_info.waylandDetected()) {
-        QPoint topLeft(0, 0);
-        geometry.moveTo(geometry.topLeft() - topLeft);
-    }
-    return geometry;
-}
-
 QPixmap ScreenGrabber::grabScreen(QScreen* screen, bool& ok)
 {
-    QPixmap p;
-    QRect geometry = screenGeometry(screen);
-#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
-    const QList<QScreen*> screens = QGuiApplication::screens();
-    int screenIndex = screens.indexOf(screen);
-
-    p = grabEntireDesktop(ok, screenIndex);
+#if defined(Q_OS_WIN)
+    m_selectedMonitor = QGuiApplication::screens().indexOf(screen);
+    if (m_selectedMonitor < 0) {
+        ok = false;
+        return {};
+    }
+    QPixmap screenshot = grabDisplays({ screen }).image;
+    ok = !screenshot.isNull();
+    if (ok) {
+        screenshot.setDevicePixelRatio(screen->devicePixelRatio());
+    }
+    return screenshot;
+#elif defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
+    return grabEntireDesktop(ok, QGuiApplication::screens().indexOf(screen));
 #else
+    const QRect geometry = screen->geometry();
     ok = true;
     return screen->grabWindow(
       0, geometry.x(), geometry.y(), geometry.width(), geometry.height());
 #endif
-    return p;
-}
-
-QRect ScreenGrabber::desktopGeometry()
-{
-    QRect geometry;
-
-    for (QScreen* const screen : QGuiApplication::screens()) {
-        QRect scrRect = screen->geometry();
-#if !defined(Q_OS_WIN)
-        // https://doc.qt.io/qt-6/highdpi.html#device-independent-screen-geometry
-        qreal dpr = screen->devicePixelRatio();
-        scrRect.moveTo(QPointF(scrRect.x() / dpr, scrRect.y() / dpr).toPoint());
-#endif
-        geometry = geometry.united(scrRect);
-    }
-    return geometry;
 }
 
 QScreen* ScreenGrabber::getSelectedScreen() const
 {
-    const QList<QScreen*> screens = QGuiApplication::screens();
-
-    if ((m_selectedMonitor < 0) || (m_selectedMonitor >= screens.size())) {
-        return nullptr;
-    }
-
-    return screens[m_selectedMonitor];
+    return QGuiApplication::screens().value(m_selectedMonitor);
 }
 
-QWidget* ScreenGrabber::createMonitorPreviews(const QPixmap& fullScreenshot)
+QWidget* ScreenGrabber::createMonitorPreviews(const MonitorImage& imageAt)
 {
     const QList<QScreen*> screens = QGuiApplication::screens();
     m_monitorPreviews.clear();
@@ -496,7 +501,7 @@ QWidget* ScreenGrabber::createMonitorPreviews(const QPixmap& fullScreenshot)
     for (int i : sortedIndices) {
         QScreen* screen = screens[i];
 
-        QPixmap cropped = cropToMonitor(fullScreenshot, i);
+        QPixmap cropped = imageAt(i);
         QPixmap thumbnail = cropped.scaled(
           400, 250, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         thumbnail.setDevicePixelRatio(1.0);
@@ -653,6 +658,62 @@ bool ScreenGrabber::eventFilter(QObject* obj, QEvent* event)
     return QObject::eventFilter(obj, event);
 }
 
+#if defined(Q_OS_WIN)
+ScreenGrabber::DesktopFrame ScreenGrabber::grabDisplays(
+  const QList<QScreen*>& screens)
+{
+    DesktopFrame desktop;
+    desktop.monitors.reserve(screens.size());
+    for (auto* screen : screens) {
+        const auto bounds = WindowsCapture::nativeBounds(screen);
+        if (bounds.isEmpty()) {
+            break;
+        }
+        desktop.monitors.append(bounds);
+        desktop.bounds |= bounds;
+    }
+    if (!desktop.bounds.isEmpty() &&
+        desktop.monitors.size() == screens.size()) {
+        QRegion gaps(desktop.bounds);
+        for (const auto& bounds : std::as_const(desktop.monitors)) {
+            gaps -= bounds;
+        }
+        desktop.image = WindowsCapture::grab(desktop.bounds, gaps);
+        if (!desktop.image.isNull()) {
+            return desktop;
+        }
+    }
+
+    // Some display drivers cannot copy a rectangle across multiple adapters.
+    // Keep Qt's per-screen path and use the actual sizes of its frames.
+    const auto frames = windowsScreenshots(screens);
+    desktop = {};
+    for (const auto& frame : frames) {
+        desktop.monitors.append(frame.bounds());
+        desktop.bounds |= frame.bounds();
+    }
+    desktop.image = frames.size() == 1 ? frames.first().image
+                                       : compose(frames, desktop.bounds);
+    return desktop;
+}
+
+QList<ScreenGrabber::ScreenFrame> ScreenGrabber::windowsScreenshots(
+  const QList<QScreen*>& screens)
+{
+    QList<ScreenFrame> frames;
+    frames.reserve(screens.size());
+    for (auto* screen : screens) {
+        auto image = screen->grabWindow(0);
+        if (image.isNull()) {
+            AbstractLogger::error() << tr("Unable to capture screen");
+            return {};
+        }
+        image.setDevicePixelRatio(screen->devicePixelRatio());
+        frames.append({ screen->geometry().topLeft(), image });
+    }
+    return frames;
+}
+#elif !defined(Q_OS_MACOS)
 QPixmap ScreenGrabber::cropToMonitor(const QPixmap& fullScreenshot,
                                      int monitorIndex)
 {
@@ -691,9 +752,6 @@ QPixmap ScreenGrabber::cropToMonitor(const QPixmap& fullScreenshot,
                   .arg(fullScreenshot.height());
 #endif
 
-    int cropX, cropY, cropWidth, cropHeight;
-
-#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     // Linux (both X11 and Wayland via freedesktop portal):
     // Use logical coordinate-based cropping since portal returns full
     // desktop
@@ -707,39 +765,10 @@ QPixmap ScreenGrabber::cropToMonitor(const QPixmap& fullScreenshot,
                   .arg(screenshotScaleY);
 #endif
 
-    cropX = qRound((targetGeometry.x() - minX) * screenshotScaleX);
-    cropY = qRound((targetGeometry.y() - minY) * screenshotScaleY);
-    cropWidth = qRound(targetGeometry.width() * screenshotScaleX);
-    cropHeight = qRound(targetGeometry.height() * screenshotScaleY);
-#else
-    // Windows: Calculate physical pixel positions for mixed DPI
-    cropX = 0;
-    cropY = 0;
-
-    for (QScreen* screen : screens) {
-        QRect geom = screen->geometry();
-        qreal dpr = screen->devicePixelRatio();
-
-        // Sum physical widths of screens completely to the left
-        if (geom.x() + geom.width() <= targetGeometry.x()) {
-            cropX += qRound(geom.width() * dpr);
-        }
-
-        // Sum physical heights of screens completely above
-        if (geom.y() + geom.height() <= targetGeometry.y()) {
-            cropY += qRound(geom.height() * dpr);
-        }
-    }
-
-    cropWidth = qRound(targetGeometry.width() * targetDpr);
-    cropHeight = qRound(targetGeometry.height() * targetDpr);
-
-#ifdef FLAMESHOT_DEBUG_CAPTURE
-    qDebug() << tr("Calculated crop position for mixed DPI: X=%1 Y=%2")
-                  .arg(cropX)
-                  .arg(cropY);
-#endif
-#endif
+    const int cropX = qRound((targetGeometry.x() - minX) * screenshotScaleX);
+    const int cropY = qRound((targetGeometry.y() - minY) * screenshotScaleY);
+    const int cropWidth = qRound(targetGeometry.width() * screenshotScaleX);
+    const int cropHeight = qRound(targetGeometry.height() * screenshotScaleY);
 
     QRect cropRect(cropX, cropY, cropWidth, cropHeight);
 
@@ -770,7 +799,6 @@ QPixmap ScreenGrabber::cropToMonitor(const QPixmap& fullScreenshot,
 
     QPixmap cropped = fullScreenshot.copy(cropRect);
 
-#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     // Linux: May need rescaling if scale factors don't match
     if (qAbs(screenshotScaleX - targetDpr) > 0.01) {
         int targetPhysicalWidth = qRound(targetGeometry.width() * targetDpr);
@@ -785,88 +813,10 @@ QPixmap ScreenGrabber::cropToMonitor(const QPixmap& fullScreenshot,
                       .arg(targetPhysicalHeight);
 #endif
     }
-#endif
     // Cropped region should be at target monitor's native DPR
     cropped.setDevicePixelRatio(targetDpr);
 
     return cropped;
-}
-
-QPixmap ScreenGrabber::windowsScreenshot(int wid)
-{
-    const QList<QScreen*> screens = QGuiApplication::screens();
-    QRect geometry = desktopGeometry();
-
-    int canvasWidth = 0;
-    int canvasHeight = 0;
-
-    // Build a map tracking where each screen should be positioned in
-    // physical pixels
-    struct ScreenInfo
-    {
-        QRect physicalRect; // Where to draw in the canvas
-        QPixmap pixmap;
-    };
-    QMap<QScreen*, ScreenInfo> screenInfos;
-
-    int minLogicalX = geometry.x();
-    int minLogicalY = geometry.y();
-
-    for (QScreen* screen : screens) {
-        QRect screenGeom = screen->geometry();
-        qreal screenDpr = screen->devicePixelRatio();
-
-        QPixmap screenPixmap = screen->grabWindow(wid);
-        screenPixmap.setDevicePixelRatio(1.0);
-
-        int logicalX = screenGeom.x() - minLogicalX;
-        int logicalY = screenGeom.y() - minLogicalY;
-
-        int physicalWidth = screenPixmap.width();
-        int physicalHeight = screenPixmap.height();
-
-        int physicalX = 0;
-        int physicalY = 0;
-
-        for (QScreen* otherScreen : screens) {
-            QRect otherGeom = otherScreen->geometry();
-            qreal otherDpr = otherScreen->devicePixelRatio();
-
-            // If this screen is entirely to the left of current screen
-            if (otherGeom.x() + otherGeom.width() <= screenGeom.x()) {
-                physicalX += qRound(otherGeom.width() * otherDpr);
-            }
-
-            // If this screen is entirely above the current screen
-            if (otherGeom.y() + otherGeom.height() <= screenGeom.y()) {
-                physicalY += qRound(otherGeom.height() * otherDpr);
-            }
-        }
-
-        ScreenInfo info;
-        info.physicalRect =
-          QRect(physicalX, physicalY, physicalWidth, physicalHeight);
-        info.pixmap = screenPixmap;
-        screenInfos[screen] = info;
-
-        canvasWidth = qMax(canvasWidth, physicalX + physicalWidth);
-        canvasHeight = qMax(canvasHeight, physicalY + physicalHeight);
-    }
-
-    // Composite all screens onto canvas
-    QPixmap desktop(canvasWidth, canvasHeight);
-    desktop.fill(Qt::black);
-
-    QPainter painter(&desktop);
-    painter.setCompositionMode(QPainter::CompositionMode_Source);
-
-    for (QScreen* screen : screens) {
-        const ScreenInfo& info = screenInfos[screen];
-        painter.drawPixmap(info.physicalRect.topLeft(), info.pixmap);
-    }
-    painter.end();
-
-    return desktop;
 }
 
 QPixmap ScreenGrabber::x11LegacyScreenshot()
@@ -909,3 +859,4 @@ QPixmap ScreenGrabber::x11LegacyScreenshot()
 
     return desktop;
 }
+#endif

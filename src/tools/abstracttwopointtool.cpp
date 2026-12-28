@@ -76,20 +76,23 @@ QRect AbstractTwoPointTool::mousePreviewRect(
     return rect;
 }
 
+QRect AbstractTwoPointTool::pointBounds() const
+{
+    // Both drag endpoints are pixels. With QRect(from, to), dragging one
+    // pixel left or up gives a zero extent even after normalized(). A thick
+    // outline on such a rectangle can extend far beyond the undo area.
+    const auto [from, to] = m_points;
+    return QRect(from, from).united(QRect(to, to));
+}
+
 QRect AbstractTwoPointTool::boundingRect() const
 {
     if (!isValid()) {
         return {};
     }
-    int offset =
+    const int offset =
       m_thickness <= 1 ? 1 : static_cast<int>(round(m_thickness * 0.7 + 0.5));
-    QRect rect =
-      QRect(std::min(m_points.first.x(), m_points.second.x()) - offset,
-            std::min(m_points.first.y(), m_points.second.y()) - offset,
-            std::abs(m_points.first.x() - m_points.second.x()) + offset * 2,
-            std::abs(m_points.first.y() - m_points.second.y()) + offset * 2);
-
-    return rect.normalized();
+    return pointBounds().adjusted(-offset, -offset, offset, offset);
 }
 
 void AbstractTwoPointTool::drawEnd(const QPoint& p)

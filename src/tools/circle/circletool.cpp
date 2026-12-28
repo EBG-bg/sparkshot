@@ -42,7 +42,7 @@ void CircleTool::process(QPainter& painter, const QPixmap& pixmap)
 {
     Q_UNUSED(pixmap)
     painter.setPen(QPen(color(), size()));
-    painter.drawEllipse(QRect(points().first, points().second));
+    painter.drawEllipse(pointBounds());
 }
 
 void CircleTool::pressed(CaptureContext& context)

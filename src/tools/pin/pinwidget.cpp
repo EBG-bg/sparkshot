@@ -9,6 +9,7 @@
 
 #include <QGraphicsDropShadowEffect>
 #include <QGraphicsOpacityEffect>
+#include <QGuiApplication>
 #include <QLabel>
 #include <QMenu>
 #include <QPinchGesture>
@@ -57,10 +58,42 @@ PinWidget::PinWidget(const QPixmap& pixmap,
     m_label->setPixmap(m_pixmap);
     m_layout->addWidget(m_label);
 
-    new QShortcut(
-      QKeySequence(closePinnedCaptureShortcut), this, SLOT(close()));
+    if (!closePinnedCaptureShortcut.isEmpty()) {
+        new QShortcut(
+          QKeySequence(closePinnedCaptureShortcut), this, SLOT(close()));
+    }
     new QShortcut(Qt::Key_Escape, this, SLOT(close()));
 
+#ifdef Q_OS_WIN
+    // Windows supplies a native desktop origin with logical screen extents.
+    // The mouse can be on another monitor when a keyboard shortcut pins the
+    // locked selection. Convert only its local offset to logical coordinates.
+    QScreen* source = nullptr;
+    if (geometry.isValid()) {
+        qint64 largest = 0;
+        for (auto* screen : QGuiApplication::screens()) {
+            const QRect native(screen->geometry().topLeft(),
+                               screen->size() * screen->devicePixelRatio());
+            const auto part = native.intersected(geometry);
+            const auto area = qint64(part.width()) * part.height();
+            if (area > largest) {
+                largest = area;
+                source = screen;
+            }
+        }
+    }
+    if (!source) {
+        source = QGuiAppCurrentScreen().currentScreen();
+    }
+    if (source) {
+        setScreen(source);
+        const auto origin = source->geometry().topLeft();
+        const auto local =
+          (geometry.topLeft() - origin) / source->devicePixelRatio();
+        resize(0, 0);
+        move(origin + local - QPoint(MARGIN, MARGIN));
+    }
+#else
     qreal devicePixelRatio = 1;
     QScreen* currentScreen = QGuiAppCurrentScreen().currentScreen();
     if (currentScreen != nullptr) {
@@ -84,6 +117,7 @@ PinWidget::PinWidget(const QPixmap& pixmap,
         resize(0, 0);
         move(adjusted_pos.x(), adjusted_pos.y());
     }
+#endif
 
     grabGesture(Qt::PinchGesture);
 

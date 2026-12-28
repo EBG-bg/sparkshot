@@ -16,7 +16,7 @@ public:
     explicit ButtonHandler(QWidget* parent);
 
     void setButtons(const QVector<CaptureToolButton*>& buttons);
-    void updatePosition(const QRect& selection);
+    void updatePosition(const QRect& selection, const QRect& screen = {});
     bool buttonsAreInside() const { return m_buttonsAreInside; }
     bool contains(const QPoint& p) const { return geometry().contains(p); }
 

@@ -10,6 +10,7 @@
 #include <QObject>
 #include <QPixmap>
 #include <QScreen>
+#include <functional>
 
 class QEventLoop;
 class QWidget;
@@ -20,42 +21,59 @@ class ScreenGrabber : public QObject
     Q_OBJECT
 public:
     explicit ScreenGrabber(QObject* parent = nullptr);
-    enum class PortalStatus
+#if defined(Q_OS_WIN)
+    struct DesktopFrame
     {
-        Success,
-        Unavailable,
-        Failed
+        QRect bounds;
+        QList<QRect> monitors;
+        QPixmap image;
     };
+    static DesktopFrame grabDisplays(const QList<QScreen*>& screens);
+#endif
+    struct ScreenFrame
+    {
+        QPoint origin;
+        QPixmap image;
+        QRect bounds() const { return { origin, image.size() }; }
+    };
+    // All positions and extents are in native desktop pixels.
+    static QPixmap compose(const QList<ScreenFrame>& frames,
+                           const QRect& nativeSelection);
     QPixmap grabEntireDesktop(bool& ok, int preSelectedMonitor = -1);
     QPixmap grabFullDesktop(bool& ok);
-    QRect screenGeometry(QScreen* screen);
-    QPixmap grabScreen(QScreen* screenNumber, bool& ok);
-    PortalStatus freeDesktopPortal(QPixmap& res, QString& errorDetail);
-    QRect desktopGeometry();
-    QRect logicalDesktopGeometry();
-    int getSelectedMonitor() const { return m_selectedMonitor; }
+    QPixmap grabScreen(QScreen* screen, bool& ok);
     QScreen* getSelectedScreen() const;
-    QPixmap selectMonitorAndCrop(const QPixmap& fullScreenshot, bool& ok);
 
 protected:
     bool eventFilter(QObject* obj, QEvent* event) override;
 
 private:
-    void adjustDevicePixelRatio(QPixmap& pixmap);
-    QWidget* createMonitorPreviews(const QPixmap& fullScreenshot);
+    using MonitorImage = std::function<QPixmap(int)>;
+    bool chooseMonitor(const MonitorImage& imageAt);
+    QWidget* createMonitorPreviews(const MonitorImage& imageAt);
     void cancelMonitorSelection();
     void moveHighlightedMonitorPreview(int offset);
     int previewIndexForMonitor(int monitorIndex) const;
     void selectHighlightedMonitorPreview();
     void selectMonitor(int monitorIndex);
     void setHighlightedMonitorPreview(int previewIndex);
+#if defined(Q_OS_WIN)
+    static QList<ScreenFrame> windowsScreenshots(
+      const QList<QScreen*>& screens);
+#elif !defined(Q_OS_MACOS)
+    enum class PortalStatus
+    {
+        Success,
+        Unavailable,
+        Failed
+    };
+    PortalStatus freeDesktopPortal(QPixmap& res, QString& errorDetail);
+    QPixmap selectMonitorAndCrop(const QPixmap& fullScreenshot, bool& ok);
     QPixmap cropToMonitor(const QPixmap& fullScreenshot, int monitorIndex);
-    QPixmap windowsScreenshot(int wid);
     QPixmap x11LegacyScreenshot();
     QPixmap unixScreenshot(bool& ok);
-
     DesktopInfo m_info;
-    QPixmap Screenshot;
+#endif
     int m_selectedMonitor;
     int m_highlightedMonitorPreview;
     QList<MonitorPreview*> m_monitorPreviews;
