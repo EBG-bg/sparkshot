@@ -1,14 +1,16 @@
 # SparkShot 📸
 
-**按 Ctrl+Alt+A 截图，单击选窗口，也能跨屏拖出一张图。在选区下方就能画图、写字和打码。**
+**简洁高效，开箱即食。** 启动后按 **Ctrl+Alt+A**，单击选窗口，也能跨屏拖出一张图。在选区下方就能画图、写字和打码。
 
-SparkShot 是一款简洁高效的 Windows 截图工具，基于 [Flameshot](https://github.com/flameshot-org/flameshot) 独立维护。项目更新很少，优先做好日常截图和标注。
+SparkShot 是一款基于 [Flameshot](https://github.com/flameshot-org/flameshot) 独立维护的 Windows 截图工具。
 
 **Windows x64 · v1.0.0**　[下载安装包](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.0/SparkShot-1.0.0-win64.msi) · [下载便携版](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.0/sparkshot-1.0.0-win64.zip) · [发布说明和校验值](https://github.com/EBG-bg/sparkshot/releases/tag/v1.0.0)
 
 安装后从开始菜单打开 SparkShot。便携版请先完整解压，再运行 `bin` 里的 `sparkshot.exe`。首次启动默认开启开机自启。要换快捷键、改语言或关闭自启，请看[配置文件在哪](#配置文件在哪)。
 
-升级时先从托盘退出旧版，保留自己的 `sparkshot.ini` 和 `data` 文件夹。便携版建议解压到新目录，再把这两项复制到新版 `sparkshot.exe` 旁。
+> **关于更新**　日常截图和标注无需定期升级，SparkShot 也不会主动检查更新。后续更新预计很少，也可能不再发布新版本。
+
+如果要升级，请先从托盘退出旧版，保留自己的 `sparkshot.ini` 和 `data` 文件夹。便携版建议解压到新目录，再把这两项复制到新版 `sparkshot.exe` 旁。
 
 ![用矩形和箭头标注示例图表，工具条下方展开了画笔色板和粗细调节](docs/sparkshot.png)
 
@@ -155,4 +157,4 @@ SparkShot 代码遵循 [GPL-3.0-or-later](LICENSE)。程序保留 Flameshot 的�
 - 支持 Flameshot 发展的赞助方：[Namecheap](https://www.namecheap.com/)、[JetBrains](https://www.jetbrains.com/)、[SignPath](https://signpath.io/) 和 [addy.io](https://addy.io/)。
 - 部分框选交互参考 Christian Kaiser 的 [Lightscreen](https://github.com/ckaiser/Lightscreen) 和 Luca Gugelmann 的 KSnapshot。感谢 Mattia Basaglia、Felix Barz、KDAB、Qt 社区和图标作者。完整出处见 [第三方许可和鸣谢](THIRD_PARTY.md)。
 
-新功能和修复欢迎提交 Issue 或 PR。SparkShot 刻意保持更新频率较低，并优先合并能让日常截图更直接的改进。
+欢迎通过 Issue 反馈问题，也欢迎提交让日常截图更简单的 PR。
