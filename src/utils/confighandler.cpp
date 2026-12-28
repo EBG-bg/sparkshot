@@ -10,6 +10,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QKeySequence>
 #include <QMap>
@@ -31,15 +32,18 @@ bool verifyLaunchFile()
     QString path = QStandardPaths::locate(QStandardPaths::GenericConfigLocation,
                                           "autostart/",
                                           QStandardPaths::LocateDirectory) +
-                   "Flameshot.desktop";
+                   "SparkShot.desktop";
     bool res = QFile(path).exists();
 #elif defined(Q_OS_WIN)
     QSettings bootUpSettings(
       "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run",
       QSettings::NativeFormat);
-    bool res =
-      bootUpSettings.value("Flameshot").toString() ==
+    const QString entry =
+      bootUpSettings.value("SparkShot").toString().trimmed();
+    const QString appPath =
       QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+    bool res =
+      entry == appPath || entry == QStringLiteral("\"%1\"").arg(appPath);
 #endif
     return res;
 }
@@ -72,10 +76,10 @@ bool verifyLaunchFile()
 static QMap<class QString, QSharedPointer<ValueHandler>>
         recognizedGeneralOptions = {
 //         KEY                            TYPE                 DEFAULT_VALUE
-    OPTION("showHelp"                    ,Bool               ( true          )),
-    OPTION("showSidePanelButton"         ,Bool               ( true          )),
+    OPTION("showHelp"                    ,Bool               ( false         )),
+    OPTION("showSidePanelButton"         ,Bool               ( false         )),
     OPTION("showDesktopNotification"     ,Bool               ( true          )),
-    OPTION("showAbortNotification"       ,Bool               ( true          )),
+    OPTION("showAbortNotification"       ,Bool               ( false         )),
     OPTION("disabledTrayIcon"            ,Bool               ( false         )),
     OPTION("historyConfirmationToDelete" ,Bool               ( true          )),
 #if !defined(DISABLE_UPDATE_CHECKER)
@@ -85,8 +89,12 @@ static QMap<class QString, QSharedPointer<ValueHandler>>
     OPTION("showMagnifier"               ,Bool               ( false         )),
     OPTION("squareMagnifier"             ,Bool               ( false         )),
     OPTION("autoCloseIdleDaemon"         ,Bool               ( false         )),
+#if defined(Q_OS_WIN)
+    OPTION("startupLaunch"               ,Bool               ( true          )),
+#else
     OPTION("startupLaunch"               ,Bool               ( false         )),
-    OPTION("showStartupLaunchMessage"    ,Bool               ( true          )),
+#endif
+    OPTION("showStartupLaunchMessage"    ,Bool               ( false         )),
     OPTION("showQuitPrompt"              ,Bool               ( false         )),
     OPTION("copyURLAfterUpload"          ,Bool               ( true          )),
     OPTION("copyPathAfterSave"           ,Bool               ( false         )),
@@ -105,9 +113,9 @@ static QMap<class QString, QSharedPointer<ValueHandler>>
     OPTION("undoLimit"                   ,BoundedInt         ( 0, 999, 100   )),
     // Interface tab
     OPTION("uiLanguage"                  ,String             ( "auto"        )),
-    OPTION("uiColor"                     ,Color              ( {116, 0, 150} )),
-    OPTION("contrastUiColor"             ,Color              ( {39, 0, 50}   )),
-    OPTION("contrastOpacity"             ,BoundedInt         ( 0, 255, 190   )),
+    OPTION("uiColor"                     ,Color              ( {156,207,245} )),
+    OPTION("contrastUiColor"             ,Color              ( {79,134,198}  )),
+    OPTION("contrastOpacity"             ,BoundedInt         ( 0, 255, 64    )),
     OPTION("buttons"                     ,ButtonList         ( {}            )),
     // Filename Editor tab
     OPTION("filenamePattern"             ,FilenamePattern    ( {}            )),
@@ -117,7 +125,7 @@ static QMap<class QString, QSharedPointer<ValueHandler>>
     OPTION("drawFontSize"                ,LowerBoundedInt    ( 1, 8          )),
     OPTION("drawCircleCounterSize"       ,LowerBoundedInt    ( 1, 1          )),
     OPTION("drawCircleCounterOutline"    ,Bool               ( true          )),
-    OPTION("drawPixelateSize"            ,LowerBoundedInt    ( 1, 2          )),
+    OPTION("drawPixelateSize"            ,BoundedInt         ( 1, 50, 20     )),
     OPTION("drawRectangleSize"           ,LowerBoundedInt    ( 1, 1          )),
     OPTION("drawMarkerSize"              ,LowerBoundedInt    ( 1, 5          )),
     OPTION("drawColor"                   ,Color              ( Qt::red       )),
@@ -129,7 +137,7 @@ static QMap<class QString, QSharedPointer<ValueHandler>>
     OPTION("predefinedColorPaletteLarge", Bool               ( PREDEFINED_COLOR_PALETTE_LARGE )),
     // NOTE: If another tool size is added besides drawThickness and
     // drawFontSize, remember to update ConfigHandler::toolSize
-    OPTION("copyOnDoubleClick"           ,Bool               ( false         )),
+    OPTION("copyOnDoubleClick"           ,Bool               ( true          )),
     OPTION("uploadClientSecret"          ,String             ( "313baf0c7b4d3ff" )),
     OPTION("showSelectionGeometry"       , BoundedInt        ( 0, 5, 4       )),
     OPTION("showSelectionGeometryHideTime", LowerBoundedInt  ( 0, 3000       )),
@@ -138,13 +146,16 @@ static QMap<class QString, QSharedPointer<ValueHandler>>
     OPTION("arrowStyle"                  ,BoundedInt         ( 0, 1, 0       )),
     OPTION("insecurePixelate"            ,Bool               ( false         )),
 #if defined(Q_OS_WIN)
+    OPTION("snapToWindow"                ,Bool               ( true          )),
     // Not visible on settings dialog
     OPTION("ignorePrntScrForcesSnipping" ,Bool               ( false         )),
 #endif
-#if !defined(Q_OS_MACOS)
+#if defined(Q_OS_WIN)
+    OPTION("captureActiveMonitor"        ,Bool               ( true          )),
+#elif !defined(Q_OS_MACOS)
     // Auto-select the monitor under the cursor instead of showing
     // the monitor selection UI. Not supported on Wayland.
-    OPTION("captureActiveMonitor"         ,Bool               ( false         )),
+    OPTION("captureActiveMonitor"        ,Bool               ( false         )),
 #endif
 #if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     // Bypass freedesktop portal and use Qt's native X11
@@ -195,15 +206,15 @@ static QMap<QString, QSharedPointer<KeySequence>> recognizedShortcuts = {
     SHORTCUT("TYPE_MOVE_UP"             ,   "Up"                    ),
     SHORTCUT("TYPE_MOVE_DOWN"           ,   "Down"                  ),
     SHORTCUT("TYPE_COMMIT_CURRENT_TOOL" ,   "Ctrl+Return"           ),
-#if defined(Q_OS_WIN)
-    SHORTCUT("TAKE_SCREENSHOT"          ,   "Meta+Shift+x"          ),
-#endif
 #if defined(Q_OS_MACOS)
     SHORTCUT("TYPE_DELETE_CURRENT_TOOL" ,   "Backspace"             ),
     SHORTCUT("TAKE_SCREENSHOT"          ,   "Ctrl+Shift+X"          ),
     SHORTCUT("SCREENSHOT_HISTORY"       ,   "Alt+Shift+X"           ),
 #else
     SHORTCUT("TYPE_DELETE_CURRENT_TOOL" ,   "Delete"                ),
+#if defined(Q_OS_WIN)
+    SHORTCUT("TAKE_SCREENSHOT"          ,   "Ctrl+Alt+A"            ),
+#endif
 #endif
     SHORTCUT("TYPE_PIN"                 ,                           ),
     SHORTCUT("TYPE_SIZEINCREASE"        ,                           ),
@@ -215,26 +226,76 @@ static QMap<QString, QSharedPointer<KeySequence>> recognizedShortcuts = {
 
 // CLASS CONFIGHANDLER
 
+#ifdef Q_OS_WIN
+// Only the user edits sparkshot.ini. Qt rewrites INI files on save and would
+// otherwise erase the comments whenever a pen size or color changes.
+QSettings& ConfigHandler::preferences()
+{
+    static const QString path = [] {
+#ifdef USE_PORTABLE_CONFIG
+        QString dir = QCoreApplication::applicationDirPath();
+#else
+        QString dir =
+          QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) +
+          "/SparkShot";
+#endif
+        auto createConfig = [](const QString& directory) -> QString {
+            const QString path = QDir(directory).filePath("sparkshot.ini");
+            if (QFileInfo(path).isFile()) {
+                return path;
+            }
+            QFile defaults(":/sparkshot.ini.example");
+            QFile config(path);
+            if (QDir().mkpath(directory) &&
+                defaults.open(QIODevice::ReadOnly) &&
+                config.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+                const auto data = defaults.readAll();
+                if (config.write(data) == data.size() && config.flush()) {
+                    return path;
+                }
+            }
+            return {};
+        };
+        const QString preferred = createConfig(dir);
+        if (!preferred.isEmpty()) {
+            return preferred;
+        }
+        // A portable copy may be running from a read-only folder.
+        const QString fallback =
+          QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+        createConfig(fallback);
+        return QDir(fallback).filePath("sparkshot.ini");
+    }();
+    static QSettings settings(path, QSettings::IniFormat);
+    return settings;
+}
+#endif
+
 ConfigHandler::ConfigHandler()
-#ifndef USE_PORTABLE_CONFIG
+#if defined(Q_OS_WIN)
+  : m_settings(
+      QFileInfo(preferences().fileName()).dir().filePath("data/state.ini"),
+      QSettings::IniFormat)
+#elif !defined(USE_PORTABLE_CONFIG)
   : m_settings(QSettings::IniFormat,
                QSettings::UserScope,
                qApp->organizationName(),
                qApp->applicationName())
 #else
-  : m_settings(qApp->applicationDirPath() + "/flameshot.ini",
+  : m_settings(qApp->applicationDirPath() + "/sparkshot.ini",
                QSettings::IniFormat)
 #endif
 {
     static bool firstInitialization = true;
     if (firstInitialization) {
+        QDir().mkpath(QFileInfo(m_settings.fileName()).absolutePath());
         // check for error every time the file changes
         m_configWatcher.reset(new QFileSystemWatcher());
         ensureFileWatched();
         QObject::connect(m_configWatcher.data(),
                          &QFileSystemWatcher::fileChanged,
-                         this,
-                         [this](const QString& fileName) {
+                         m_configWatcher.data(),
+                         [](const QString& fileName) {
                              emit getInstance() -> fileChanged();
 
                              if (QFile(fileName).exists()) {
@@ -276,10 +337,14 @@ bool ConfigHandler::startupLaunch()
 
 void ConfigHandler::setStartupLaunch(const bool start)
 {
-    if (start == value(QStringLiteral("startupLaunch")).toBool()) {
+    if (start != value(QStringLiteral("startupLaunch")).toBool()) {
+        setValue(QStringLiteral("startupLaunch"), start);
+    }
+    // Reconcile the operating-system startup entry even when the setting was
+    // already saved. This matters on first launch after a portable install.
+    if (start == verifyLaunchFile()) {
         return;
     }
-    setValue(QStringLiteral("startupLaunch"), start);
 #if defined(Q_OS_MACOS)
     /* TODO - there should be more correct way via API, but didn't find it
      without extra dependencies, there should be something like that:
@@ -294,13 +359,13 @@ void ConfigHandler::setStartupLaunch(const bool start)
                         << "-e"
                         << "tell application \"System Events\" to make login "
                            "item at end with properties {name: "
-                           "\"Flameshot\",path:\"/Applications/"
-                           "flameshot.app\", hidden:false}");
+                           "\"SparkShot\",path:\"/Applications/"
+                           "sparkshot.app\", hidden:false}");
     } else {
         process.start("osascript",
                       QStringList() << "-e"
                                     << "tell application \"System Events\" to "
-                                       "delete login item \"Flameshot\"");
+                                       "delete login item \"SparkShot\"");
     }
     if (!process.waitForFinished()) {
         qWarning() << "Login items is changed. " << process.errorString();
@@ -317,11 +382,11 @@ void ConfigHandler::setStartupLaunch(const bool start)
         autostartDir.mkpath(".");
     }
 
-    QFile file(path + "Flameshot.desktop");
+    QFile file(path + "SparkShot.desktop");
     if (start) {
         if (file.open(QIODevice::WriteOnly)) {
-            QByteArray data("[Desktop Entry]\nName=flameshot\nIcon=flameshot"
-                            "\nExec=flameshot\nTerminal=false\nType=Application"
+            QByteArray data("[Desktop Entry]\nName=SparkShot\nIcon=sparkshot"
+                            "\nExec=sparkshot\nTerminal=false\nType=Application"
                             "\nX-GNOME-Autostart-enabled=true\n");
             file.write(data);
         }
@@ -332,7 +397,7 @@ void ConfigHandler::setStartupLaunch(const bool start)
     QSettings bootUpSettings(
       "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run",
       QSettings::NativeFormat);
-    // set workdir for flameshot on startup
+    // set workdir for sparkshot on startup
     QSettings bootUpPath(
       "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App "
       "Paths",
@@ -340,18 +405,19 @@ void ConfigHandler::setStartupLaunch(const bool start)
     if (start) {
         QString app_path =
           QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
-        bootUpSettings.setValue("Flameshot", app_path);
+        bootUpSettings.setValue("SparkShot",
+                                QStringLiteral("\"%1\"").arg(app_path));
 
         // set application workdir
-        bootUpPath.beginGroup("flameshot.exe");
+        bootUpPath.beginGroup("sparkshot.exe");
         bootUpPath.setValue("Path", QCoreApplication::applicationDirPath());
         bootUpPath.endGroup();
 
     } else {
-        bootUpSettings.remove("Flameshot");
+        bootUpSettings.remove("SparkShot");
 
         // remove application workdir
-        bootUpPath.beginGroup("flameshot.exe");
+        bootUpPath.beginGroup("sparkshot.exe");
         bootUpPath.remove("");
         bootUpPath.endGroup();
     }
@@ -365,41 +431,21 @@ void ConfigHandler::setAllTheButtons()
     setValue(QStringLiteral("buttons"), QVariant::fromValue(buttonlist));
 }
 
-void ConfigHandler::setToolSize(CaptureTool::Type toolType, int size)
+QString ConfigHandler::toolSizeKey(CaptureTool::Type type)
 {
-    if (toolType == CaptureTool::TYPE_TEXT) {
-        setDrawFontSize(size);
-    } else if (toolType == CaptureTool::TYPE_RECTANGLE) {
-        setDrawRectangleSize(size);
-    } else if (toolType == CaptureTool::TYPE_MARKER) {
-        setDrawMarkerSize(size);
-    } else if (toolType == CaptureTool::TYPE_PIXELATE) {
-        setDrawPixelateSize(size);
-    } else if (toolType == CaptureTool::TYPE_CIRCLECOUNT) {
-        setDrawCircleCounterSize(size);
-    } else {
-        // All other tools are sharing the same size. CaptureTool::NONE lands
-        // here too: no tool button is active, but the size still belongs to
-        // the shared bucket, which is what toolSize() returns for NONE.
-        setDrawThickness(size);
-    }
-}
-
-int ConfigHandler::toolSize(CaptureTool::Type toolType)
-{
-    if (toolType == CaptureTool::TYPE_TEXT) {
-        return drawFontSize();
-    } else if (toolType == CaptureTool::TYPE_RECTANGLE) {
-        return drawRectangleSize();
-    } else if (toolType == CaptureTool::TYPE_MARKER) {
-        return drawMarkerSize();
-    } else if (toolType == CaptureTool::TYPE_PIXELATE) {
-        return drawPixelateSize();
-    } else if (toolType == CaptureTool::TYPE_CIRCLECOUNT) {
-        return drawCircleCounterSize();
-    } else {
-        // All other tools are sharing the same size
-        return drawThickness();
+    switch (type) {
+        case CaptureTool::TYPE_TEXT:
+            return QStringLiteral("drawFontSize");
+        case CaptureTool::TYPE_RECTANGLE:
+            return QStringLiteral("drawRectangleSize");
+        case CaptureTool::TYPE_MARKER:
+            return QStringLiteral("drawMarkerSize");
+        case CaptureTool::TYPE_PIXELATE:
+            return QStringLiteral("drawPixelateSize");
+        case CaptureTool::TYPE_CIRCLECOUNT:
+            return QStringLiteral("drawCircleCounterSize");
+        default:
+            return QStringLiteral("drawThickness");
     }
 }
 
@@ -482,7 +528,7 @@ QString ConfigHandler::shortcut(const QString& actionName)
     QString setting = CONFIG_GROUP_SHORTCUTS "/" + actionName;
     QString shortcut = value(setting).toString();
     if (!m_settings.contains(setting)) {
-        // The action uses a shortcut that is a flameshot default
+        // The action uses a shortcut that is a sparkshot default
         // (not set explicitly by user)
         m_settings.beginGroup(CONFIG_GROUP_SHORTCUTS);
         for (auto& otherAction : m_settings.allKeys()) {
@@ -512,9 +558,14 @@ QVariant ConfigHandler::value(const QString& key) const
 {
     assertKeyRecognized(key);
 
-    auto val = m_settings.value(key);
-
     auto handler = valueHandler(key);
+#ifdef Q_OS_WIN
+    if (preferences().contains(key)) {
+        // A typo in a hand-edited preference must not block screenshots.
+        return handler->value(preferences().value(key));
+    }
+#endif
+    auto val = m_settings.value(key);
 
     // Check the value for semantic errors
     if (val.isValid() && !handler->check(val)) {
@@ -539,15 +590,15 @@ void ConfigHandler::resetValue(const QString& key)
 
 QSet<QString>& ConfigHandler::recognizedGeneralOptions()
 {
-    auto keys = ::recognizedGeneralOptions.keys();
-    static QSet<QString> options = QSet<QString>(keys.begin(), keys.end());
+    static QSet<QString> options(::recognizedGeneralOptions.keyBegin(),
+                                 ::recognizedGeneralOptions.keyEnd());
     return options;
 }
 
 QSet<QString>& ConfigHandler::recognizedShortcutNames()
 {
-    auto keys = recognizedShortcuts.keys();
-    static QSet<QString> names = QSet<QString>(keys.begin(), keys.end());
+    static QSet<QString> names(recognizedShortcuts.keyBegin(),
+                               recognizedShortcuts.keyEnd());
     return names;
 }
 
@@ -625,7 +676,7 @@ bool ConfigHandler::checkUnrecognizedSettings(AbstractLogger* log,
  * @return Whether the config passes this check.
  *
  * @note It is not considered a conflict if action A uses shortcut S because it
- * is the flameshot default (not because the user explicitly configured it), and
+ * is the sparkshot default (not because the user explicitly configured it), and
  * action B uses the same shortcut.
  */
 bool ConfigHandler::checkShortcutConflicts(AbstractLogger* log) const
@@ -642,7 +693,7 @@ bool ConfigHandler::checkShortcutConflicts(AbstractLogger* log) const
             // The check will pass if:
             // - one shortcut is empty (the action doesn't use a shortcut)
             // - or one of the settings is not found in m_settings, i.e.
-            //   user wants to use flameshot's default shortcut for the action
+            //   user wants to use sparkshot's default shortcut for the action
             // - or the shortcuts for both actions are different
             if (!(value1.isEmpty() || !m_settings.contains(*key1) ||
                   !m_settings.contains(*key2) || value1 != value2)) {
@@ -796,8 +847,10 @@ QSharedPointer<ValueHandler> ConfigHandler::valueHandler(
 {
     QSharedPointer<ValueHandler> handler;
     if (isShortcut(key)) {
-        handler = recognizedShortcuts.value(
-          baseName(key), QSharedPointer<KeySequence>(new KeySequence()));
+        handler = recognizedShortcuts.value(baseName(key));
+        if (!handler) {
+            handler = QSharedPointer<KeySequence>::create();
+        }
     } else { // General group
         handler = ::recognizedGeneralOptions.value(key);
     }

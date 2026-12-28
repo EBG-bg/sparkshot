@@ -28,5 +28,5 @@ endif ()
 endif ()
 
 if (WIN32)
-    target_sources(flameshot PRIVATE globalshortcutfilter.h globalshortcutfilter.cpp)
+    target_sources(flameshot PRIVATE capturehotkey.h capturehotkey.cpp)
 endif ()

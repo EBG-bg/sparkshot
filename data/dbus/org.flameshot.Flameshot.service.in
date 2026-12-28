@@ -1,3 +1,3 @@
 [D-BUS Service]
-Name=org.flameshot.Flameshot
-Exec=${CMAKE_INSTALL_FULL_BINDIR}/flameshot
+Name=org.sparkshot.SparkShot
+Exec=${CMAKE_INSTALL_FULL_BINDIR}/sparkshot

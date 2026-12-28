@@ -334,6 +334,17 @@ QPixmap ScreenGrabber::grabEntireDesktop(bool& ok, int preSelectedMonitor)
         return QPixmap();
     }
 #elif defined(Q_OS_WIN)
+    // Freeze the screen under the pointer before showing or activating any
+    // widget. Grabbing every display first can lose transient pop-up menus.
+    if (preSelectedMonitor < 0 && ConfigHandler().captureActiveMonitor()) {
+        if (auto* screen = QGuiAppCurrentScreen().currentScreen()) {
+            m_selectedMonitor = QGuiApplication::screens().indexOf(screen);
+            screenshot = screen->grabWindow(0);
+            screenshot.setDevicePixelRatio(screen->devicePixelRatio());
+            ok = !screenshot.isNull();
+            return screenshot;
+        }
+    }
     screenshot = windowsScreenshot(wid);
 #endif
 

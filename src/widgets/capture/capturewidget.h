@@ -20,6 +20,7 @@
 #include "widgets/capture/magnifierwidget.h"
 #include "widgets/capture/selectionwidget.h"
 
+#include <QElapsedTimer>
 #include <QMessageBox>
 #include <QPointer>
 #include <QTimer>
@@ -34,13 +35,11 @@ class QScreen;
 class QShortcut;
 class QNetworkAccessManager;
 class QNetworkReply;
-class ColorPicker;
 class NotifierBox;
 class HoverEventFilter;
 #if !defined(DISABLE_UPDATE_CHECKER)
 class UpdateNotificationWidget;
 #endif
-class UtilityPanel;
 class SidePanelWidget;
 
 class CaptureWidget : public QWidget
@@ -85,8 +84,7 @@ private slots:
     void setDrawColor(const QColor& c);
     void onToolSizeChanged(int size);
     void updateActiveLayer(int layer);
-    void onMoveCaptureToolUp(int captureToolIndex);
-    void onMoveCaptureToolDown(int captureToolIndex);
+    void moveActiveLayer(int offset);
     void selectAll();
     void xywhTick();
     void onDisplayGridChanged(bool display);
@@ -95,7 +93,6 @@ private slots:
     void startColorGrab();
 
 public:
-    void removeToolObject(int index = -1);
     void showxywh();
 
 protected:
@@ -117,21 +114,24 @@ private:
     void releaseActiveTool();
     void uncheckActiveTool();
     int selectToolItemAtPos(const QPoint& pos);
-    void showColorPicker(const QPoint& pos);
+    void showToolOptions(bool expanded);
+    void hideToolOptions();
+    void beginLayerChange();
+    void finishLayerChange();
     bool startDrawObjectTool(const QPoint& pos);
-    QPointer<CaptureTool> activeToolObject();
     void initContext(bool fullscreen, const CaptureRequest& req);
-    void initPanel();
+    SidePanelWidget* toolOptions();
     void initSelection();
     void initShortcuts();
     void initButtons();
     void initHelpMessage();
     void initQuitPrompt();
     void updateSizeIndicator();
+    void removeToolObject(int index);
     void updateCursor();
     void updateSelectionState();
+    void dragTo(const QPoint& pos);
     void updateTool(CaptureTool* tool);
-    void updateLayersPanel();
     bool promptQuit();
     void pushToolToStack();
     void makeChild(QWidget* w);
@@ -142,16 +142,16 @@ private:
                                   const char* slot);
 
     void setToolSize(int size);
+    int toolSizeOffset() const;
+    QVariant toolSetting(const QString& key) const;
 
-    QRect extendedSelection() const;
     QRect extendedRect(const QRect& r) const;
     QRect paddedUpdateRect(const QRect& r) const;
     void drawErrorMessage(const QString& msg, QPainter* painter);
     void drawInactiveRegion(QPainter* painter);
-    void drawToolsData(bool drawSelection = true);
-    void drawObjectSelection();
-
-    void processPixmapWithTool(QPixmap* pixmap, CaptureTool* tool);
+    void drawToolsData(QRect dirty, int changedLayer = -1);
+    void paintTool(CaptureTool* tool, bool top);
+    bool restoreUnderlay();
 
     CaptureTool* activeButtonTool() const;
     CaptureTool::Type activeButtonToolType() const;
@@ -172,12 +172,16 @@ private:
 
     // Outside selection opacity
     int m_opacity;
+    int m_geometryPosition;
+    int m_geometryTimeout;
+    QRect m_geometryLabel;
+    QString m_geometryText;
     int m_toolSizeByKeyboard;
+    QElapsedTimer m_lastDigit;
+    QMap<QString, QVariant> m_pendingToolSettings;
 
     // utility flags
     bool m_mouseIsClicked;
-    bool m_newSelection;
-    bool m_movingSelection;
     bool m_captureDone;
     bool m_previewEnabled;
     bool m_adjustmentButtonPressed;
@@ -188,7 +192,6 @@ private:
     UpdateNotificationWidget* m_updateNotificationWidget;
 #endif
     quint64 m_lastMouseWheel;
-    QPointer<CaptureToolButton> m_sizeIndButton;
     // Last pressed button
     QPointer<CaptureToolButton> m_activeButton;
     QPointer<CaptureTool> m_activeTool;
@@ -196,10 +199,11 @@ private:
     QPointer<QWidget> m_toolWidget;
     QPointer<QMessageBox> m_quitPrompt;
 
-    ButtonHandler* m_buttonHandler;
-    UtilityPanel* m_panel;
-    SidePanelWidget* m_sidePanel;
-    ColorPicker* m_colorPicker;
+    ButtonHandler* m_buttonHandler = nullptr;
+    int m_activeLayer = -1;
+    SidePanelWidget* m_options = nullptr;
+    QRect m_lastPreviewRect;
+    QRegion m_lastToolRegion;
     ConfigHandler m_config;
     NotifierBox* m_notifierBox;
     HoverEventFilter* m_eventFilter;
@@ -207,10 +211,10 @@ private:
     MagnifierWidget* m_magnifier;
     QString m_helpMessage;
 
-    SelectionWidget::SideType m_mouseOverHandle;
-
     QMap<CaptureTool::Type, CaptureTool*> m_tools;
     CaptureToolObjects m_captureToolObjects;
+    QPixmap m_underlay;
+    QRect m_underlayArea;
     CaptureToolObjects m_captureToolObjectsBackup;
 
     QPoint m_mousePressedPos;
@@ -223,10 +227,6 @@ private:
     QUndoStack m_undoStack;
 
     bool m_existingObjectIsChanged;
-
-    // For start moving after more than X offset
-    QPoint m_startMovePos;
-    bool m_startMove;
 
     // Grid
     bool m_displayGrid{ false };

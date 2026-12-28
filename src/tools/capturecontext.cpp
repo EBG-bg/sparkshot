@@ -3,12 +3,10 @@
 
 #include "capturecontext.h"
 
-// TODO rename
 QPixmap CaptureContext::selectedScreenshotArea() const
 {
-    if (selection.isNull()) {
+    if (selection.isNull() || selection == screenshot.rect()) {
         return screenshot;
-    } else {
-        return screenshot.copy(selection);
     }
+    return screenshot.copy(selection);
 }

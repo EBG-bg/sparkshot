@@ -36,7 +36,7 @@
 #endif
 
 #ifdef Q_OS_WIN
-#include "core/globalshortcutfilter.h"
+#include "core/capturehotkey.h"
 #endif
 
 namespace {
@@ -127,6 +127,10 @@ void FlameshotDaemon::start()
         m_instance = new FlameshotDaemon();
         // Tray icon needs FlameshotDaemon::instance() to be non-null
         m_instance->initTrayIcon();
+#ifdef Q_OS_WIN
+        // Register the requested login-start entry on the first launch.
+        ConfigHandler().startupLaunch();
+#endif
         qApp->setQuitOnLastWindowClosed(false);
     }
 }
@@ -144,7 +148,7 @@ void FlameshotDaemon::createPin(const QPixmap& capture, QRect geometry)
     // A QPixmap loses its device pixel ratio when streamed, so send it along.
 #if defined(USE_KDSINGLEAPPLICATION) &&                                        \
   (defined(Q_OS_MACOS) || defined(Q_OS_WIN))
-    auto kdsa = KDSingleApplication(QStringLiteral("org.flameshot.Flameshot"));
+    auto kdsa = KDSingleApplication(QStringLiteral("org.sparkshot.SparkShot"));
     stream << QStringLiteral("attachPin") << capture << geometry
            << capture.devicePixelRatio();
     kdsa.sendMessage(data);
@@ -168,7 +172,7 @@ void FlameshotDaemon::copyToClipboard(const QPixmap& capture)
 
 #if defined(USE_KDSINGLEAPPLICATION) &&                                        \
   (defined(Q_OS_MACOS) || defined(Q_OS_WIN))
-    auto kdsa = KDSingleApplication(QStringLiteral("org.flameshot.Flameshot"));
+    auto kdsa = KDSingleApplication(QStringLiteral("org.sparkshot.SparkShot"));
     stream << QStringLiteral("attachScreenshotToClipboard") << capture;
     kdsa.sendMessage(data);
 #else
@@ -191,7 +195,7 @@ void FlameshotDaemon::copyToClipboard(const QString& text,
 
 #if defined(USE_KDSINGLEAPPLICATION) &&                                        \
   (defined(Q_OS_MACOS) || defined(Q_OS_WIN))
-    auto kdsa = KDSingleApplication(QStringLiteral("org.flameshot.Flameshot"));
+    auto kdsa = KDSingleApplication(QStringLiteral("org.sparkshot.SparkShot"));
     QByteArray data;
     QDataStream stream(&data, QIODevice::WriteOnly);
     stream << QStringLiteral("attachTextToClipboard") << text << notification;
@@ -391,8 +395,23 @@ void FlameshotDaemon::initTrayIcon()
         enableTrayIcon(true);
     }
 #if defined(Q_OS_WIN)
-    GlobalShortcutFilter* nativeFilter = new GlobalShortcutFilter(this);
-    qApp->installNativeEventFilter(nativeFilter);
+    // Only the resident process owns the global key. One-shot CLI commands
+    // must never compete with it or claim Print Screen.
+    auto* hotkey = new CaptureHotkey(this);
+    connect(hotkey, &CaptureHotkey::activated, this, [] {
+        Flameshot::instance()->gui();
+    });
+    connect(
+      hotkey, &CaptureHotkey::warning, this, [this](const QString& message) {
+          sendTrayNotification(message, QStringLiteral("SparkShot"));
+      });
+    connect(hotkey, &CaptureHotkey::changed, this, [this](const QString& key) {
+        if (m_trayIcon) {
+            m_trayIcon->setToolTip(key.isEmpty() ? QStringLiteral("SparkShot")
+                                                 : "SparkShot  ·  " + key);
+        }
+    });
+    hotkey->start();
 #endif
 }
 
@@ -433,7 +452,7 @@ void FlameshotDaemon::handleReplyCheckUpdates(QNetworkReply* reply)
             }
         } else if (m_showManualCheckAppUpdateStatus) {
             sendTrayNotification(tr("You have the latest version"),
-                                 "Flameshot");
+                                 "SparkShot");
         }
     } else {
         qWarning() << "Failed to get information about the latest version. "
@@ -442,7 +461,7 @@ void FlameshotDaemon::handleReplyCheckUpdates(QNetworkReply* reply)
             if (FlameshotDaemon::instance()) {
                 FlameshotDaemon::instance()->sendTrayNotification(
                   tr("Failed to get information about the latest version."),
-                  "Flameshot");
+                  "SparkShot");
             }
         }
     }
@@ -454,7 +473,7 @@ void FlameshotDaemon::handleReplyCheckUpdates(QNetworkReply* reply)
 QDBusMessage FlameshotDaemon::createMethodCall(const QString& method)
 {
     QDBusMessage m =
-      QDBusMessage::createMethodCall(QStringLiteral("org.flameshot.Flameshot"),
+      QDBusMessage::createMethodCall(QStringLiteral("org.sparkshot.SparkShot"),
                                      QStringLiteral("/"),
                                      QLatin1String(""),
                                      method);

@@ -1,0 +1,55 @@
+; SparkShot 截图设置
+; 用记事本打开，改等号右边的内容，按 Ctrl+S 保存。分号开头的行是说明。
+
+[Shortcuts]
+; 在任何窗口截图。想换成 Ctrl+Shift+S，就把下一行改成 TAKE_SCREENSHOT=Ctrl+Shift+S
+; 保存后自动生效。新快捷键被占用时，原来的快捷键仍然可用。
+TAKE_SCREENSHOT=Ctrl+Alt+A
+
+; 以下按键只在截图时生效。换键时别让两个工具用同一个键。
+; 画笔、箭头、矩形框、实心矩形、文字、马赛克
+TYPE_PENCIL=P
+TYPE_ARROW=A
+TYPE_SELECTION=S
+TYPE_RECTANGLE=R
+TYPE_TEXT=T
+TYPE_PIXELATE=B
+
+; 展开或收起工具选项、从截图取色
+TYPE_TOGGLE_PANEL=Space
+TYPE_GRAB_COLOR=G
+
+; 撤销、重做、复制、保存
+TYPE_UNDO=Ctrl+Z
+TYPE_REDO=Ctrl+Shift+Z
+TYPE_COPY=Ctrl+C
+TYPE_SAVE=Ctrl+S
+
+[General]
+; 以下选项中，true 表示开启，false 表示关闭。
+; SparkShot 会在第一次启动后自动添加开机启动项。
+startupLaunch=true
+
+; 直接截鼠标所在的屏幕。关闭后，多屏时先让你选屏幕。
+captureActiveMonitor=true
+
+; 移动鼠标预览窗口范围，单击选中窗口。无论开关，拖动都能自由框选。
+snapToWindow=true
+
+; 双击选区复制到剪贴板。
+copyOnDoubleClick=true
+
+; 选区外的黑色遮罩。0 完全透明，255 全黑，默认 64（约 25%）。选区内保持原亮度。
+contrastOpacity=64
+
+; 描边和工具按钮的颜色、选中工具的颜色。用 # 加六位十六进制色值。
+uiColor=#9CCFF5
+contrastUiColor=#4F86C6
+
+; 界面语言。zh_CN 是简体中文，auto 跟随系统。改语言后请重启 SparkShot。
+uiLanguage=zh_CN
+
+; 马赛克强度。越大方块越大，范围 1 到 50，可在截图中滚轮调节。
+drawPixelateSize=20
+
+; 画笔颜色和粗细由 SparkShot 自动记住，不用手动改。

@@ -125,7 +125,7 @@ QLineF getCurvedArrowShaft(QPointF p1, QPointF p2, const int thickness)
 ArrowTool::ArrowTool(QObject* parent)
   : AbstractTwoPointTool(parent)
 {
-    const int configuredArrowStyle = ConfigHandler().arrowStyle();
+    const int configuredArrowStyle = ConfigHandler::getInstance()->arrowStyle();
     if (isValidArrowStyle(configuredArrowStyle)) {
         m_arrowStyle = static_cast<ArrowStyle>(configuredArrowStyle);
     }
@@ -239,7 +239,7 @@ void ArrowTool::copyParams(const ArrowTool* from, ArrowTool* to)
 
 void ArrowTool::process(QPainter& painter, const QPixmap& pixmap)
 {
-    bool isArrowReversed = ConfigHandler().reverseArrow();
+    const bool isArrowReversed = ConfigHandler::getInstance()->reverseArrow();
 
     const QPoint& head = isArrowReversed ? points().second : points().first;
     const QPoint& tail = isArrowReversed ? points().first : points().second;

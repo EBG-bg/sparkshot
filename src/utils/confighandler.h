@@ -165,13 +165,16 @@ public:
     bool startupLaunch();
     void setStartupLaunch(const bool);
     void setAllTheButtons();
-    void setToolSize(CaptureTool::Type toolType, int size);
-    int toolSize(CaptureTool::Type toolType);
+    static QString toolSizeKey(CaptureTool::Type toolType);
 
     // DEFAULTS
     QString filenamePatternDefault();
     void setDefaultSettings();
     QString configFilePath() const;
+#ifdef Q_OS_WIN
+    static QSettings& preferences();
+    CONFIG_GETTER(snapToWindow, bool)
+#endif
 
     // GENERIC GETTERS AND SETTERS
     bool setShortcut(const QString& actionName, const QString& shortcut);

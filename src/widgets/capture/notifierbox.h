@@ -3,32 +3,18 @@
 
 #pragma once
 
-#include <QWidget>
+#include <QLabel>
+#include <QTimer>
 
-class QTimer;
-
-class NotifierBox : public QWidget
+class NotifierBox : public QLabel
 {
     Q_OBJECT
 public:
     explicit NotifierBox(QWidget* parent = nullptr);
 
-protected:
-    void enterEvent(QEnterEvent*) override;
-    virtual void paintEvent(QPaintEvent*) override;
-
-signals:
-    void hidden();
-
 public slots:
     void showMessage(const QString& msg);
-    void showColor(const QColor& color);
 
 private:
-    QTimer* m_timer;
-    QString m_message;
-    QColor m_bgColor;
-    QColor m_foregroundColor;
-
-    void hideEvent(QHideEvent* event) override;
+    QTimer m_timer;
 };

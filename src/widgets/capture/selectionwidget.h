@@ -3,9 +3,8 @@
 
 #pragma once
 
+#include <QTimer>
 #include <QWidget>
-
-class QPropertyAnimation;
 
 class SelectionWidget : public QWidget
 {
@@ -28,17 +27,14 @@ public:
     explicit SelectionWidget(QColor c, QWidget* parent = nullptr);
 
     SideType getMouseSide(const QPoint& mousePos) const;
-    QVector<QRect> handlerAreas();
+    void setWindowRegions(const QList<QRect>& regions, const QPoint& cursor);
+    QRect preview() const { return m_preview; }
 
     void setIgnoreMouse(bool ignore);
     void setIdleCentralCursor(const QCursor& cursor);
 
-    void setGeometryAnimated(const QRect& r);
-    void setGeometry(const QRect& r);
-    QRect geometry() const;
-    QRect fullGeometry() const;
-
-    QRect rect() const;
+    void setSelectionRect(const QRect& r);
+    QRect selectionRect() const { return m_selectionRect; }
 
 protected:
     bool eventFilter(QObject*, QEvent*) override;
@@ -47,14 +43,11 @@ protected:
     void parentMouseMoveEvent(QMouseEvent* e);
 
     void paintEvent(QPaintEvent*) override;
-    void resizeEvent(QResizeEvent*) override;
-    void moveEvent(QMoveEvent*) override;
 
     void showEvent(QShowEvent*) override;
     void hideEvent(QHideEvent*) override;
 
 signals:
-    void animationEnded();
     void geometryChanged();
     void geometrySettled();
     void visibilityChanged();
@@ -78,11 +71,19 @@ public slots:
     void symResizeDown();
 
 private:
+    void previewAt(const QPoint& pos);
+    void dragTo(const QPoint& pos);
+    QList<QRect> m_regions;
+    QRect m_preview;
+    bool m_pendingClick = false;
+
     void updateAreas();
     void updateCursor();
+    QRect boundedMove(QRect target) const;
     void setGeometryByKeyboard(const QRect& r);
 
-    QPropertyAnimation* m_animation;
+    QTimer m_keySettleTimer;
+    QRect m_selectionRect;
 
     QColor m_color;
     QPoint m_areaOffset;
@@ -92,7 +93,7 @@ private:
     SideType m_activeSide;
     QCursor m_idleCentralCursor;
     bool m_ignoreMouse;
-    bool m_mouseStartMove;
+    bool m_pressed = false;
     float m_aspectRatio;
 
     // naming convention for handles

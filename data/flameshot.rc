@@ -29,13 +29,13 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName",      "The flameshot Org."
-            VALUE "FileDescription",  "Flameshot"
+            VALUE "CompanyName",      "SparkShot contributors"
+            VALUE "FileDescription",  "SparkShot"
             VALUE "FileVersion",      VER_FILEVERSION_STR
-            VALUE "InternalName",     "flameshot"
-            VALUE "LegalCopyright",   "Copyright (C) 2017-2020 flameshot.org"
-            VALUE "OriginalFilename", "flameshot.exe"
-            VALUE "ProductName",      "Flameshot"
+            VALUE "InternalName",     "sparkshot"
+            VALUE "LegalCopyright",   "Copyright (C) 2017-2020 flameshot.org, 2026 SparkShot contributors"
+            VALUE "OriginalFilename", "sparkshot.exe"
+            VALUE "ProductName",      "SparkShot"
             VALUE "ProductVersion",   VER_PRODUCTVERSION_STR
         END
     END

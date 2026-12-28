@@ -82,3 +82,8 @@ result-*
 
 # direnv
 .direnv
+
+# SparkShot local settings and release output
+/sparkshot.ini
+/data/state.ini
+/dist/

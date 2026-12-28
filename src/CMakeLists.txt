@@ -75,6 +75,8 @@ else ()
     add_executable(flameshot)
 endif ()
 
+set_target_properties(flameshot PROPERTIES OUTPUT_NAME "sparkshot")
+
 add_executable(Flameshot::flameshot ALIAS flameshot)
 
 if(FLAMESHOT_ICON)
@@ -87,7 +89,7 @@ if (WIN32)
         flameshot-cli
         PRIVATE
         windows-cli.cpp)
-    set_target_properties(flameshot-cli PROPERTIES OUTPUT_NAME "flameshot-cli")
+    set_target_properties(flameshot-cli PROPERTIES OUTPUT_NAME "sparkshot-cli")
     target_link_options(flameshot-cli PRIVATE /SUBSYSTEM:CONSOLE)
     set_property(TARGET flameshot PROPERTY WIN32_EXECUTABLE true)
     # Getting error D8016 - /utf-8 automatically set by current cmake/msvc ?
@@ -225,11 +227,11 @@ endif()
 if (APPLE)
     set_target_properties(flameshot PROPERTIES
         MACOSX_BUNDLE TRUE
-        MACOSX_BUNDLE_BUNDLE_NAME "Flameshot"
+        MACOSX_BUNDLE_BUNDLE_NAME "SparkShot"
         MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
         MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
-        MACOSX_BUNDLE_IDENTIFIER "org.flameshot.Flameshot"
-        MACOSX_BUNDLE_GUI_IDENTIFIER "org.flameshot.Flameshot" 
+        MACOSX_BUNDLE_IDENTIFIER "org.sparkshot.SparkShot"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "org.sparkshot.SparkShot"
     ) 
     set_property(TARGET flameshot PROPERTY
         MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/packaging/macos/Info.plist.in
@@ -261,7 +263,7 @@ if (WIN32)
         mark_as_advanced(CLEAR OPENSSL_LIBRARIES OPENSSL_INCLUDE_DIR)
     endif ()
 
-    if (NOT USE_OPENSSL)
+    if (ENABLE_IMGUR AND NOT USE_OPENSSL)
         message(WARNING "OpenSSL is required to upload screenshots")
     endif ()
 
@@ -288,8 +290,13 @@ if( DEFINED ENV{GIT_HASH})
     target_compile_definitions(flameshot PRIVATE FLAMESHOT_GIT_HASH="${FLAMESHOT_GIT_HASH}")
 elseif (GIT_FOUND)
     message("git found: ${GIT_EXECUTABLE} in version     ${GIT_VERSION_STRING}")
-    execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD OUTPUT_VARIABLE FLAMESHOT_GIT_HASH)
-    string(REGEX REPLACE "\r*\n$" "" FLAMESHOT_GIT_HASH "${FLAMESHOT_GIT_HASH}")
+    execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD
+                    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+                    OUTPUT_VARIABLE FLAMESHOT_GIT_HASH
+                    OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if (NOT FLAMESHOT_GIT_HASH)
+        set(FLAMESHOT_GIT_HASH "-")
+    endif()
     target_compile_definitions(flameshot PRIVATE FLAMESHOT_GIT_HASH="${FLAMESHOT_GIT_HASH}")
     message("FLAMESHOT_GIT_HASH: ${FLAMESHOT_GIT_HASH}")
 else()
@@ -323,12 +330,12 @@ endforeach ()
 # Installation instructions
 
 include(GNUInstallDirs)
-set(INSTALL_CONFIGDIR ${CMAKE_INSTALL_LIBDIR}/cmake/Flameshot)
+set(INSTALL_CONFIGDIR ${CMAKE_INSTALL_LIBDIR}/cmake/SparkShot)
 
 if(USE_LAUNCHER_ABSOLUTE_PATH)
-    set(LAUNCHER_EXECUTABLE "${CMAKE_INSTALL_FULL_BINDIR}/flameshot")
+    set(LAUNCHER_EXECUTABLE "${CMAKE_INSTALL_FULL_BINDIR}/sparkshot")
 else()
-    set(LAUNCHER_EXECUTABLE "flameshot")
+    set(LAUNCHER_EXECUTABLE "sparkshot")
 endif()
 
 # Install binary
@@ -336,6 +343,27 @@ install(TARGETS flameshot
         EXPORT flameshot-targets
         BUNDLE DESTINATION ${CMAKE_INSTALL_BINDIR}
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(WIN32)
+    install(FILES ${CMAKE_SOURCE_DIR}/LICENSE ${CMAKE_SOURCE_DIR}/README.md
+                  ${CMAKE_SOURCE_DIR}/THIRD_PARTY.md
+            DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/licenses/ DESTINATION ${CMAKE_INSTALL_BINDIR}/licenses)
+    install(FILES ${CMAKE_SOURCE_DIR}/docs/sparkshot.png
+                  ${CMAKE_SOURCE_DIR}/docs/sparkshot-delay.png
+                  ${CMAKE_SOURCE_DIR}/docs/sparkshot-mosaic.png
+            DESTINATION ${CMAKE_INSTALL_BINDIR}/docs)
+    install(FILES ${CMAKE_SOURCE_DIR}/data/img/app/flameshotLogoLicense.txt
+            DESTINATION ${CMAKE_INSTALL_BINDIR}/licenses)
+    install(FILES ${CMAKE_SOURCE_DIR}/data/img/material/LICENSE.txt
+            DESTINATION ${CMAKE_INSTALL_BINDIR}/licenses RENAME Material-Apache-2.0.txt)
+    install(FILES ${CMAKE_SOURCE_DIR}/sparkshot.ini.example
+            DESTINATION ${CMAKE_INSTALL_BINDIR})
+    if(USE_PORTABLE_CONFIG)
+        install(FILES ${CMAKE_SOURCE_DIR}/sparkshot.ini.example
+                DESTINATION ${CMAKE_INSTALL_BINDIR}
+                RENAME sparkshot.ini)
+    endif()
+endif()
 if (WIN32)
     install(TARGETS flameshot-cli
             RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -344,29 +372,29 @@ endif ()
 if (UNIX)
     # Install desktop files, completion and dbus files
     configure_file(${CMAKE_SOURCE_DIR}/data/desktopEntry/package/org.flameshot.Flameshot.desktop
-            ${CMAKE_CURRENT_BINARY_DIR}/share/applications/org.flameshot.Flameshot.desktop @ONLY)
+            ${CMAKE_CURRENT_BINARY_DIR}/share/applications/org.sparkshot.SparkShot.desktop @ONLY)
 
     configure_file(${CMAKE_SOURCE_DIR}/data/appdata/org.flameshot.Flameshot.metainfo.xml
-            ${CMAKE_CURRENT_BINARY_DIR}/share/metainfo/org.flameshot.Flameshot.metainfo.xml COPYONLY)
+            ${CMAKE_CURRENT_BINARY_DIR}/share/metainfo/org.sparkshot.SparkShot.metainfo.xml COPYONLY)
 
     configure_file(${CMAKE_SOURCE_DIR}/data/shell-completion/flameshot.bash
-            ${CMAKE_CURRENT_BINARY_DIR}/share/bash-completion/completions/flameshot COPYONLY)
+            ${CMAKE_CURRENT_BINARY_DIR}/share/bash-completion/completions/sparkshot COPYONLY)
 
     configure_file(${CMAKE_SOURCE_DIR}/data/shell-completion/flameshot.zsh
-            ${CMAKE_CURRENT_BINARY_DIR}/share/zsh/site-functions/_flameshot COPYONLY)
+            ${CMAKE_CURRENT_BINARY_DIR}/share/zsh/site-functions/_sparkshot COPYONLY)
 
     configure_file(${CMAKE_SOURCE_DIR}/data/shell-completion/flameshot.fish
-            ${CMAKE_CURRENT_BINARY_DIR}/share/fish/vendor_completions.d/flameshot.fish COPYONLY)
+            ${CMAKE_CURRENT_BINARY_DIR}/share/fish/vendor_completions.d/sparkshot.fish COPYONLY)
 
     configure_file(${CMAKE_SOURCE_DIR}/data/dbus/org.flameshot.Flameshot.xml
-            ${CMAKE_CURRENT_BINARY_DIR}/share/dbus-1/interfaces/org.flameshot.Flameshot.xml COPYONLY)
+            ${CMAKE_CURRENT_BINARY_DIR}/share/dbus-1/interfaces/org.sparkshot.SparkShot.xml COPYONLY)
 
     configure_file(${CMAKE_SOURCE_DIR}/data/dbus/org.flameshot.Flameshot.service.in
-            ${CMAKE_CURRENT_BINARY_DIR}/share/dbus-1/services/org.flameshot.Flameshot.service)
+            ${CMAKE_CURRENT_BINARY_DIR}/share/dbus-1/services/org.sparkshot.SparkShot.service)
 
     # Install man pages
     configure_file(${CMAKE_SOURCE_DIR}/data/man/man1/flameshot.1
-            ${CMAKE_CURRENT_BINARY_DIR}/share/man/man1/flameshot.1 COPYONLY)
+            ${CMAKE_CURRENT_BINARY_DIR}/share/man/man1/sparkshot.1 COPYONLY)
 
     # Install Icons
     configure_file(${CMAKE_SOURCE_DIR}/data/img/hicolor/48x48/apps/org.flameshot.Flameshot.png
@@ -392,7 +420,7 @@ if (UNIX)
     install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/share/ DESTINATION ${CMAKE_INSTALL_DATAROOTDIR})
 
     # Install Translations
-    install(FILES ${QM_FILES} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/flameshot/translations)
+    install(FILES ${QM_FILES} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/sparkshot/translations)
 endif ()
 
 # windeployqt
@@ -428,7 +456,13 @@ if (WIN32)
                 COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/src/translations
                 ${CMAKE_BINARY_DIR}/windeployqt_stuff/translations)
 
-        install(DIRECTORY ${CMAKE_BINARY_DIR}/windeployqt_stuff/ DESTINATION bin)
+        if(MSVC AND CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS)
+            # The application already contains the CRT DLLs.
+            install(DIRECTORY ${CMAKE_BINARY_DIR}/windeployqt_stuff/ DESTINATION bin
+                    PATTERN "vc_redist.*.exe" EXCLUDE)
+        else()
+            install(DIRECTORY ${CMAKE_BINARY_DIR}/windeployqt_stuff/ DESTINATION bin)
+        endif()
 
 
         STRING(REGEX REPLACE "\\\\" "/" OPENSSL_ROOT_DIR "$ENV{OPENSSL_ROOT_DIR}" )
@@ -459,8 +493,8 @@ if (APPLE)
     # Custom target to create DMG (signed or unsigned)
     add_custom_target(create_dmg
     COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/../packaging/macos/create_dmg.sh 
-            "${CMAKE_CURRENT_BINARY_DIR}/Flameshot.app"
-            "${CMAKE_CURRENT_BINARY_DIR}/Flameshot-${PROJECT_VERSION}.dmg"
+            "${CMAKE_CURRENT_BINARY_DIR}/sparkshot.app"
+            "${CMAKE_CURRENT_BINARY_DIR}/SparkShot-${PROJECT_VERSION}.dmg"
             "${CODE_SIGN_IDENTITY}"
             "${DMG_SIGN_IDENTITY}"
     DEPENDS flameshot

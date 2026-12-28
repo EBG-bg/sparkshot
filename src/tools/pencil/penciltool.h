@@ -16,6 +16,7 @@ public:
     QString description() const override;
 
     CaptureTool* copy(QObject* parent = nullptr) override;
+    QRect lastSegmentBounds() const;
 
     void process(QPainter& painter, const QPixmap& pixmap) override;
     void paintMousePreview(QPainter& painter,

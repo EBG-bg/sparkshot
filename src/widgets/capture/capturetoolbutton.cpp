@@ -2,185 +2,195 @@
 // SPDX-FileCopyrightText: 2017-2019 Alejandro Sirgo Rica & Contributors
 
 #include "capturetoolbutton.h"
-#include "tools/capturetool.h"
 #include "tools/toolfactory.h"
 #include "utils/confighandler.h"
 #include "utils/globalvalues.h"
 
-#include <QApplication>
-#include <QIcon>
 #include <QMouseEvent>
-#include <QPropertyAnimation>
+#include <QPainter>
+#include <QPixmapCache>
 #include <QToolTip>
 
-// Button represents a single button of the capture widget, it can enable
-// multiple functionality.
-
-CaptureToolButton::CaptureToolButton(const CaptureTool::Type t, QWidget* parent)
-  : CaptureButton(parent)
-  , m_buttonType(t)
-  , m_tool(nullptr)
-  , m_emergeAnimation(nullptr)
+CaptureToolButton::CaptureToolButton(CaptureTool::Type type, QWidget* parent)
+  : QPushButton(parent)
+  , m_tool(ToolFactory().CreateTool(type, this))
+  , m_shortcut(ConfigHandler::getInstance()->shortcut(
+      QVariant::fromValue(type).toString()))
 {
-    initButton();
-    updateIcon();
-}
+    setFocusPolicy(Qt::NoFocus);
+    setCursor(Qt::PointingHandCursor);
+    setAttribute(Qt::WA_NoMousePropagation);
+    const int side = GlobalValues::buttonBaseSize();
+    const auto name = m_tool->name();
+    const int label =
+      isPrimary() ? fontMetrics().horizontalAdvance(name) + 14 : 0;
+    setFixedSize(side + label, side);
 
-CaptureToolButton::~CaptureToolButton()
-{
-    delete m_tool;
-    delete m_emergeAnimation;
-}
-
-void CaptureToolButton::initButton()
-{
-    if (m_tool) {
-        delete m_tool;
-        m_tool = nullptr;
+    QString tooltip = QStringLiteral("<b>%1</b>").arg(name.toHtmlEscaped());
+    if (!m_shortcut.isEmpty()) {
+        tooltip +=
+          QStringLiteral("&nbsp;&nbsp;%1").arg(m_shortcut.toHtmlEscaped());
     }
-    m_tool = ToolFactory().CreateTool(m_buttonType, this);
-
-    resize(GlobalValues::buttonBaseSize(), GlobalValues::buttonBaseSize());
-    setMask(QRegion(QRect(-1,
-                          -1,
-                          GlobalValues::buttonBaseSize() + 2,
-                          GlobalValues::buttonBaseSize() + 2),
-                    QRegion::Ellipse));
-
-    // Set a tooltip showing a shortcut in parentheses (if there is a shortcut)
-    QString tooltip = m_tool->description();
-    QString shortcut =
-      ConfigHandler().shortcut(QVariant::fromValue(m_buttonType).toString());
-    if (m_buttonType == CaptureTool::TYPE_COPY &&
-        ConfigHandler().copyOnDoubleClick()) {
-        tooltip += QStringLiteral(" (%1Left Double-Click)")
-                     .arg(shortcut.isEmpty() ? QString() : shortcut + " or ");
-    } else if (!shortcut.isEmpty()) {
-        tooltip += QStringLiteral(" (%1)").arg(shortcut);
+    if (hasOptions()) {
+        tooltip += QStringLiteral("<br>%1").arg(tr("Right-click for options"));
     }
-    tooltip.replace("Return", "Enter");
     setToolTip(tooltip);
-
-    m_emergeAnimation = new QPropertyAnimation(this, "size", this);
-    m_emergeAnimation->setEasingCurve(QEasingCurve::InOutQuad);
-    m_emergeAnimation->setDuration(80);
-    m_emergeAnimation->setStartValue(QSize(0, 0));
-    m_emergeAnimation->setEndValue(
-      QSize(GlobalValues::buttonBaseSize(), GlobalValues::buttonBaseSize()));
+    setAccessibleName(name);
+    setAccessibleDescription(m_tool->description());
+    connect(this, &QPushButton::clicked, this, [this] {
+        emit pressedButtonLeftClick(this);
+    });
 }
 
-void CaptureToolButton::updateIcon()
+bool CaptureToolButton::isPrimary() const
 {
-    setIcon(icon());
-    setIconSize(size() * 0.6);
+    return m_tool->type() == CaptureTool::TYPE_ACCEPT ||
+           m_tool->type() == CaptureTool::TYPE_COPY;
+}
+
+bool CaptureToolButton::hasOptions() const
+{
+    return m_tool->isSelectable() &&
+           m_tool->type() != CaptureTool::TYPE_MOVESELECTION &&
+           m_tool->type() != CaptureTool::TYPE_INVERT;
+}
+
+void CaptureToolButton::setActive(bool active, const QColor& contrast)
+{
+    m_contrast = contrast;
+    m_active = active;
+    update();
+}
+
+void CaptureToolButton::setColor(const QColor& color)
+{
+    m_accent = color;
+    update();
+}
+
+void CaptureToolButton::paintEvent(QPaintEvent*)
+{
+    const auto type = m_tool->type();
+    const bool dark = ColorUtils::colorIsDark(palette().window().color());
+    const bool hover = underMouse() && isEnabled();
+    const bool primary = isPrimary();
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    if (!isEnabled()) {
+        p.setOpacity(.32);
+    }
+    if (primary || m_active || hover || isDown()) {
+        QColor fill = m_accent;
+        if (primary) {
+            fill.setAlpha(hover ? 255 : 185);
+        } else if (m_active) {
+            fill.setAlpha(dark ? 65 : 92);
+        } else {
+            fill.setAlpha(dark ? 40 : 48);
+        }
+        if (type == CaptureTool::TYPE_EXIT) {
+            fill = QColor(240, 80, 80, 34);
+        }
+        p.setPen(Qt::NoPen);
+        p.setBrush(fill);
+        p.drawRoundedRect(rect().adjusted(2, 2, -2, -2), 7, 7);
+    }
+    const QColor ink = primary    ? QColor("#123c61")
+                       : m_active ? (dark ? m_accent : m_contrast.darker(135))
+                       : type == CaptureTool::TYPE_EXIT && hover
+                         ? QColor("#da4545")
+                       : dark ? QColor("#eef2fa")
+                              : QColor("#253245");
+    if (primary) {
+        const int cy = height() / 2;
+        p.setPen(QPen(ink, 2.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        const QPoint check[] = { { 13, cy }, { 19, cy + 6 }, { 30, cy - 6 } };
+        p.drawPolyline(check, 3);
+        auto font = p.font();
+        font.setWeight(QFont::DemiBold);
+        p.setFont(font);
+        p.drawText(
+          rect().adjusted(34, 0, -8, 0), Qt::AlignCenter, accessibleName());
+        return;
+    }
+
+    // Rasterise and tint the SVG only on a state or device-scale change.
+    const int side = qRound(height() * .60);
+    const auto ratio = devicePixelRatioF();
+    const QString key = QStringLiteral("sparkshot-tool-%1-%2-%3-%4")
+                          .arg(int(type))
+                          .arg(side)
+                          .arg(ratio)
+                          .arg(ink.rgba());
+    QPixmap glyph;
+    if (!QPixmapCache::find(key, &glyph)) {
+        glyph = m_tool->icon(Qt::white, true).pixmap(QSize(side, side), ratio);
+        if (!glyph.isNull()) {
+            QPainter tint(&glyph);
+            tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            tint.fillRect(glyph.rect(), ink);
+            tint.end();
+            QPixmapCache::insert(key, glyph);
+        }
+    }
+    const int offset = (height() - side) / 2;
+    p.drawPixmap(QRect(offset, offset, side, side), glyph);
+    if (m_active) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(ink);
+        p.drawRoundedRect(QRectF(width() / 2 - 7, height() - 6, 14, 2), 1, 1);
+    }
+}
+
+void CaptureToolButton::mousePressEvent(QMouseEvent* event)
+{
+    QToolTip::hideText();
+    if (event->button() == Qt::RightButton) {
+        emit pressedButtonRightClick(this);
+        event->accept();
+        return;
+    }
+    QPushButton::mousePressEvent(event);
+}
+
+void CaptureToolButton::enterEvent(QEnterEvent* event)
+{
+    QPushButton::enterEvent(event);
+    QToolTip::showText(
+      mapToGlobal(QPoint(width() / 2, height() - 4)), toolTip(), this, rect());
+}
+
+void CaptureToolButton::leaveEvent(QEvent* event)
+{
+    QToolTip::hideText();
+    QPushButton::leaveEvent(event);
 }
 
 const QList<CaptureTool::Type>& CaptureToolButton::getIterableButtonTypes()
 {
-    return iterableButtonTypes;
-}
-
-// get icon returns the icon for the type of button
-QIcon CaptureToolButton::icon() const
-{
-    return m_tool->icon(m_mainColor, true);
-}
-
-void CaptureToolButton::mousePressEvent(QMouseEvent* e)
-{
-    activateWindow();
-    if (e->button() == Qt::LeftButton) {
-        emit pressedButtonLeftClick(this);
-        emit pressed();
-    } else if (e->button() == Qt::RightButton) {
-        emit pressedButtonRightClick(this);
-        emit pressed();
-    }
-}
-
-void CaptureToolButton::animatedShow()
-{
-    if (!isVisible()) {
-        show();
-        m_emergeAnimation->start();
-        connect(m_emergeAnimation,
-                &QPropertyAnimation::finished,
-                this,
-                [this]() { updateIcon(); });
-    }
-}
-
-CaptureTool* CaptureToolButton::tool() const
-{
-    return m_tool;
-}
-
-void CaptureToolButton::setColor(const QColor& c)
-{
-    m_mainColor = c;
-    CaptureButton::setColor(c);
-    updateIcon();
-}
-
-QColor CaptureToolButton::m_mainColor;
-
-static std::map<CaptureTool::Type, int> buttonTypeOrder{
-    { CaptureTool::TYPE_PENCIL, 0 },
-    { CaptureTool::TYPE_DRAWER, 1 },
-    { CaptureTool::TYPE_ARROW, 2 },
-    { CaptureTool::TYPE_SELECTION, 3 },
-    { CaptureTool::TYPE_RECTANGLE, 4 },
-    { CaptureTool::TYPE_CIRCLE, 5 },
-    { CaptureTool::TYPE_MARKER, 6 },
-    { CaptureTool::TYPE_TEXT, 7 },
-    { CaptureTool::TYPE_PIXELATE, 8 },
-    { CaptureTool::TYPE_INVERT, 9 },
-    { CaptureTool::TYPE_CIRCLECOUNT, 10 },
-    { CaptureTool::TYPE_MOVESELECTION, 12 },
-    { CaptureTool::TYPE_UNDO, 13 },
-    { CaptureTool::TYPE_REDO, 14 },
-    { CaptureTool::TYPE_COPY, 15 },
-    { CaptureTool::TYPE_SAVE, 16 },
+    using T = CaptureTool;
+    static const QList<T::Type> types{
+        T::TYPE_PENCIL,        T::TYPE_DRAWER,    T::TYPE_ARROW,
+        T::TYPE_SELECTION,     T::TYPE_RECTANGLE, T::TYPE_CIRCLE,
+        T::TYPE_MARKER,        T::TYPE_TEXT,      T::TYPE_CIRCLECOUNT,
+        T::TYPE_PIXELATE,      T::TYPE_INVERT,    T::TYPE_MOVESELECTION,
+        T::TYPE_UNDO,          T::TYPE_REDO,      T::TYPE_SIZEINCREASE,
+        T::TYPE_SIZEDECREASE,
 #ifdef ENABLE_IMGUR
-    { CaptureTool::TYPE_IMAGEUPLOADER, 17 },
-#endif
-    { CaptureTool::TYPE_ACCEPT, 18 },
-#if !defined(Q_OS_MACOS)
-    { CaptureTool::TYPE_OPEN_APP, 19 },
-    { CaptureTool::TYPE_EXIT, 20 },
-    { CaptureTool::TYPE_PIN, 21 },
-#else
-    { CaptureTool::TYPE_EXIT, 19 },
-    { CaptureTool::TYPE_PIN, 20 },
-#endif
-
-    { CaptureTool::TYPE_SIZEINCREASE, 22 },
-    { CaptureTool::TYPE_SIZEDECREASE, 23 },
-};
-
-int CaptureToolButton::getPriorityByButton(CaptureTool::Type b)
-{
-    auto it = buttonTypeOrder.find(b);
-    return it == buttonTypeOrder.cend() ? (int)buttonTypeOrder.size()
-                                        : it->second;
-}
-
-QList<CaptureTool::Type> CaptureToolButton::iterableButtonTypes = {
-    CaptureTool::TYPE_PENCIL,        CaptureTool::TYPE_DRAWER,
-    CaptureTool::TYPE_ARROW,         CaptureTool::TYPE_SELECTION,
-    CaptureTool::TYPE_RECTANGLE,     CaptureTool::TYPE_CIRCLE,
-    CaptureTool::TYPE_MARKER,        CaptureTool::TYPE_TEXT,
-    CaptureTool::TYPE_CIRCLECOUNT,   CaptureTool::TYPE_PIXELATE,
-    CaptureTool::TYPE_INVERT,        CaptureTool::TYPE_MOVESELECTION,
-    CaptureTool::TYPE_UNDO,          CaptureTool::TYPE_REDO,
-    CaptureTool::TYPE_COPY,          CaptureTool::TYPE_SAVE,
-    CaptureTool::TYPE_EXIT,
-#ifdef ENABLE_IMGUR
-    CaptureTool::TYPE_IMAGEUPLOADER,
+        T::TYPE_IMAGEUPLOADER,
 #endif
 #if !defined(Q_OS_MACOS)
-    CaptureTool::TYPE_OPEN_APP,
+        T::TYPE_OPEN_APP,
 #endif
-    CaptureTool::TYPE_PIN,           CaptureTool::TYPE_SIZEINCREASE,
-    CaptureTool::TYPE_SIZEDECREASE,  CaptureTool::TYPE_ACCEPT,
-};
+        T::TYPE_PIN,           T::TYPE_SAVE,      T::TYPE_EXIT,
+        T::TYPE_COPY,          T::TYPE_ACCEPT
+    };
+    return types;
+}
+
+int CaptureToolButton::getPriorityByButton(CaptureTool::Type type)
+{
+    const auto& types = getIterableButtonTypes();
+    const int index = types.indexOf(type);
+    return index < 0 ? types.size() : index;
+}

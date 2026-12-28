@@ -4,18 +4,18 @@ SPDX-FileCopyrightText: none
 SPDX-License-Identifier: CC0-1.0
 -->
 <component type="desktop-application">
-  <id>org.flameshot.Flameshot</id>
+  <id>org.sparkshot.SparkShot</id>
   
   <metadata_license>CC0-1.0</metadata_license>
 
   <project_license>GPL-3.0-or-later</project_license>
 
-  <name>Flameshot</name>
+  <name>SparkShot</name>
   
-  <translation type="qt">flameshot</translation>
+  <translation type="qt">sparkshot</translation>
 
-  <developer id="org.flameshot">
-    <name>Flameshot Developers</name>
+  <developer id="org.sparkshot">
+    <name>SparkShot contributors</name>
   </developer>
 
   <supports>

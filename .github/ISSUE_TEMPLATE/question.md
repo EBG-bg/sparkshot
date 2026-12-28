@@ -1,6 +1,6 @@
-<!--
-Write the question you have. Try to explain it in details if possible. Feel free to include screenshots, pictures, GIFs, and Videos. Also remember to search your question in the issues page as you might find the answer to your question faster that way.
-You can also checkout the Flameshot website: https://flameshot.org/
+---
+name: 使用提问
+about: 咨询 SparkShot 的用法和配置
+---
 
-Please also read the FAQ: https://flameshot.org/faq/
--->
+请说明你的版本、想完成的操作和遇到的困难。发图前请遮盖个人信息。

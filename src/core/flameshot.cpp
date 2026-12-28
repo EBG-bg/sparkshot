@@ -3,7 +3,8 @@
 
 #include "flameshot.h"
 #include "core/flameshotdaemon.h"
-#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
+#include "widgets/capture/capturebutton.h"
+#if defined(Q_OS_MACOS)
 #include "qhotkey.h"
 #endif
 
@@ -96,7 +97,7 @@ void raiseAboveMenuBar(QWidget* widget)
 Flameshot::Flameshot()
   : m_haveExternalWidget(false)
   , m_captureWindow(nullptr)
-#if (defined(Q_OS_MACOS) || defined(Q_OS_WIN))
+#if defined(Q_OS_MACOS)
   , m_HotkeyScreenshotCapture(nullptr)
 #endif
 #if (defined(Q_OS_MACOS) && ENABLE_IMGUR)
@@ -111,9 +112,6 @@ Flameshot::Flameshot()
     if (!CGPreflightScreenCaptureAccess()) {
         CGRequestScreenCaptureAccess();
     }
-#endif
-#if (defined(Q_OS_MACOS) || defined(Q_OS_WIN))
-    // Set global shortcuts for MacOS or Windows
     m_HotkeyScreenshotCapture = new QHotkey(
       QKeySequence(ConfigHandler().shortcut("TAKE_SCREENSHOT")), true, this);
     QObject::connect(m_HotkeyScreenshotCapture,
@@ -139,6 +137,7 @@ Flameshot* Flameshot::instance()
 
 CaptureWidget* Flameshot::gui(const CaptureRequest& req)
 {
+    emit guiCaptureRequested();
     if (!resolveAnyConfigErrors()) {
         return nullptr;
     }
@@ -293,6 +292,10 @@ void Flameshot::launcher()
 
 void Flameshot::config()
 {
+#ifdef Q_OS_WIN
+    QDesktopServices::openUrl(
+      QUrl::fromLocalFile(ConfigHandler::preferences().fileName()));
+#else
     if (!resolveAnyConfigErrors()) {
         return;
     }
@@ -310,6 +313,7 @@ void Flameshot::config()
         showDockIcon(m_configWindow);
 #endif
     }
+#endif
 }
 
 void Flameshot::info()

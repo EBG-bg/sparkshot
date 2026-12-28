@@ -3,17 +3,25 @@
 
 #include "selectionwidget.h"
 #include "utils/globalvalues.h"
-#include "widgets/capture/capturetoolbutton.h"
 
 #include <QApplication>
 #include <QEvent>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QPropertyAnimation>
 #include <QTimer>
 #include <utility>
 
-#define MARGIN (m_THandle.width())
+namespace {
+QRegion changedArea(const QRect& from, const QRect& to, int margin)
+{
+    const QMargins padding(margin, margin, margin, margin);
+    // Both frames and the shade between them change. Their common interior
+    // still shows the same pixels of the frozen desktop.
+    const QRect common = from.intersected(to).marginsRemoved(padding);
+    return (QRegion(from.marginsAdded(padding)) + to.marginsAdded(padding)) -
+           common;
+}
+}
 
 SelectionWidget::SelectionWidget(QColor c, QWidget* parent)
   : QWidget(parent)
@@ -26,15 +34,18 @@ SelectionWidget::SelectionWidget(QColor c, QWidget* parent)
     setAttribute(Qt::WA_TransparentForMouseEvents);
     parent->installEventFilter(this);
 
-    m_animation = new QPropertyAnimation(this, "geometry", this);
-    m_animation->setEasingCurve(QEasingCurve::InOutQuad);
-    m_animation->setDuration(200);
-    connect(m_animation, &QPropertyAnimation::finished, this, [this]() {
-        emit geometrySettled();
-    });
+    // Keep this transparent overlay fixed. Moving a full-sized child on
+    // every drag forces Qt to invalidate the entire selected area.
+    resize(parent->size());
+
+    m_keySettleTimer.setSingleShot(true);
+    connect(&m_keySettleTimer,
+            &QTimer::timeout,
+            this,
+            &SelectionWidget::geometrySettled);
 
     int sideVal = GlobalValues::buttonBaseSize() * 0.6;
-    int handleSide = sideVal / 2;
+    const int handleSide = 9;
     const QRect areaRect(0, 0, sideVal, sideVal);
 
     const QRect handleRect(0, 0, handleSide, handleSide);
@@ -56,7 +67,7 @@ SelectionWidget::SideType SelectionWidget::getMouseSide(
     if (!isVisible()) {
         return NO_SIDE;
     }
-    QPoint localPos = mapFromParent(mousePos);
+    const auto& localPos = mousePos;
     if (m_TLArea.contains(localPos)) {
         return TOPLEFT_SIDE;
     } else if (m_TRArea.contains(localPos)) {
@@ -73,19 +84,11 @@ SelectionWidget::SideType SelectionWidget::getMouseSide(
         return RIGHT_SIDE;
     } else if (m_BArea.contains(localPos)) {
         return BOTTOM_SIDE;
-    } else if (rect().contains(localPos)) {
+    } else if (m_selectionRect.contains(localPos)) {
         return CENTER;
     } else {
         return NO_SIDE;
     }
-}
-
-QVector<QRect> SelectionWidget::handlerAreas()
-{
-    QVector<QRect> areas;
-    areas << m_TLHandle << m_TRHandle << m_BLHandle << m_BRHandle << m_LHandle
-          << m_THandle << m_RHandle << m_BHandle;
-    return areas;
 }
 
 // helper function
@@ -108,8 +111,12 @@ SelectionWidget::SideType getProperSide(SelectionWidget::SideType side,
 
 void SelectionWidget::setIgnoreMouse(bool ignore)
 {
-    m_ignoreMouse = ignore;
-    updateCursor();
+    if (m_ignoreMouse != ignore) {
+        m_ignoreMouse = ignore;
+        m_pressed = false;
+        m_activeSide = NO_SIDE;
+        updateCursor();
+    }
 }
 
 /**
@@ -121,45 +128,30 @@ void SelectionWidget::setIdleCentralCursor(const QCursor& cursor)
     m_idleCentralCursor = cursor;
 }
 
-void SelectionWidget::setGeometryAnimated(const QRect& r)
+void SelectionWidget::setSelectionRect(const QRect& r)
 {
-    if (isVisible()) {
-        m_animation->setStartValue(geometry());
-        m_animation->setEndValue(r);
-        m_animation->start();
+    if (m_selectionRect == r) {
+        return;
     }
-}
-
-void SelectionWidget::setGeometry(const QRect& r)
-{
-    QWidget::setGeometry(r + QMargins(MARGIN, MARGIN, MARGIN, MARGIN));
+    const auto previous = m_selectionRect;
+    m_selectionRect = r;
+    updateAreas();
     updateCursor();
     if (isVisible()) {
+        parentWidget()->update(changedArea(previous, r, m_THandle.width()));
         emit geometryChanged();
     }
 }
 
-QRect SelectionWidget::geometry() const
-{
-    return QWidget::geometry() - QMargins(MARGIN, MARGIN, MARGIN, MARGIN);
-}
-
-QRect SelectionWidget::fullGeometry() const
-{
-    return QWidget::geometry();
-}
-
-QRect SelectionWidget::rect() const
-{
-    return QWidget::rect() - QMargins(MARGIN, MARGIN, MARGIN, MARGIN);
-}
-
 bool SelectionWidget::eventFilter(QObject* obj, QEvent* event)
 {
-    if (m_ignoreMouse && dynamic_cast<QMouseEvent*>(event)) {
-        m_activeSide = NO_SIDE;
-        unsetCursor();
-    } else if (event->type() == QEvent::MouseButtonRelease) {
+    if (event->type() == QEvent::Resize) {
+        resize(parentWidget()->size());
+    }
+    if (m_ignoreMouse) {
+        return false;
+    }
+    if (event->type() == QEvent::MouseButtonRelease) {
         parentMouseReleaseEvent(static_cast<QMouseEvent*>(event));
     } else if (event->type() == QEvent::MouseButtonPress) {
         parentMousePressEvent(static_cast<QMouseEvent*>(event));
@@ -169,23 +161,65 @@ bool SelectionWidget::eventFilter(QObject* obj, QEvent* event)
     return false;
 }
 
+void SelectionWidget::setWindowRegions(const QList<QRect>& regions,
+                                       const QPoint& cursor)
+{
+    m_regions = regions;
+    previewAt(cursor);
+}
+
+void SelectionWidget::previewAt(const QPoint& pos)
+{
+    for (const auto& region : m_regions) {
+        if (region.contains(pos)) {
+            if (m_preview != region) {
+                const auto dirty = changedArea(m_preview, region, 2);
+                m_preview = region;
+                parentWidget()->update(dirty);
+            }
+            break;
+        }
+    }
+}
+
 void SelectionWidget::parentMousePressEvent(QMouseEvent* e)
 {
     if (e->button() != Qt::LeftButton) {
         return;
     }
 
+    m_keySettleTimer.stop();
+    m_pressed = true;
     m_dragStartPos = e->pos();
+    m_pendingClick = !isVisible() && !m_regions.isEmpty();
+    if (m_pendingClick) {
+        previewAt(m_dragStartPos);
+    }
     m_activeSide = getMouseSide(e->pos());
-    if ((float)geometry().height() > 0) {
-        m_aspectRatio = (float)geometry().width() / (float)geometry().height();
+    if ((float)m_selectionRect.height() > 0) {
+        m_aspectRatio =
+          (float)m_selectionRect.width() / (float)m_selectionRect.height();
     }
 }
 
 void SelectionWidget::parentMouseReleaseEvent(QMouseEvent* e)
 {
-    // released outside of the selection area
-    if (!getMouseSide(e->pos())) {
+    if (e->button() != Qt::LeftButton || !m_pressed) {
+        return;
+    }
+    m_pressed = false;
+    // Windows can coalesce all the move events of a quick drag.
+    if (e->pos() != m_dragStartPos) {
+        dragTo(e->pos());
+    }
+    if (m_pendingClick) {
+        m_pendingClick = false;
+        show();
+        setSelectionRect(m_preview);
+    }
+    // Clicking outside clears the selection. Dragging to a screen edge keeps
+    // it.
+    if (!m_activeSide && !getMouseSide(e->pos())) {
         hide();
     }
 
@@ -199,26 +233,37 @@ void SelectionWidget::parentMouseMoveEvent(QMouseEvent* e)
     updateCursor();
 
     if (e->buttons() != Qt::LeftButton) {
+        if (!isVisible() && e->buttons() == Qt::NoButton) {
+            previewAt(e->pos());
+        }
         return;
     }
 
-    SideType mouseSide = m_activeSide;
-    if (!m_activeSide) {
-        mouseSide = getMouseSide(e->pos());
+    if (m_pressed) {
+        dragTo(e->pos());
+    }
+}
+
+void SelectionWidget::dragTo(const QPoint& point)
+{
+    const auto bounds = parentWidget()->rect();
+    const QPoint pos(qBound(bounds.left(), point.x(), bounds.right()),
+                     qBound(bounds.top(), point.y(), bounds.bottom()));
+    if (m_pendingClick) {
+        if ((pos - m_dragStartPos).manhattanLength() < 4) {
+            return;
+        }
+        m_pendingClick = false;
     }
 
-    QPoint pos;
-
-    if (!isVisible() || !mouseSide) {
+    auto geom = m_selectionRect;
+    if (!isVisible() || !m_activeSide) {
+        // Start at the press, even if the first move is already at the end.
+        geom = QRect(m_dragStartPos, m_dragStartPos);
+        m_activeSide = BOTTOMRIGHT_SIDE;
         show();
-        m_activeSide = TOPLEFT_SIDE;
-        pos = m_dragStartPos;
-        setGeometry({ pos, pos });
-    } else {
-        pos = e->pos();
     }
-
-    auto geom = geometry();
+    const SideType mouseSide = m_activeSide;
     bool symmetryMod = qApp->keyboardModifiers() & Qt::ShiftModifier;
     bool preserveAspect = qApp->keyboardModifiers() & Qt::ControlModifier;
 
@@ -359,9 +404,10 @@ void SelectionWidget::parentMouseMoveEvent(QMouseEvent* e)
             break;
         default:
             if (m_activeSide) {
-                move(this->pos() + pos - m_dragStartPos);
-                m_dragStartPos = pos;
-                /* do nothing special in case of preserveAspect */
+                const auto moved =
+                  boundedMove(geom.translated(pos - m_dragStartPos));
+                m_dragStartPos += moved.topLeft() - geom.topLeft();
+                setSelectionRect(moved);
             }
             return;
     }
@@ -375,10 +421,13 @@ void SelectionWidget::parentMouseMoveEvent(QMouseEvent* e)
               geom.bottomRight() + deltaBottomRight - deltaTopLeft;
         }
         geom = { newTopLeft, newBottomRight };
-        setGeometry(geom.normalized());
+        // Both endpoints belong to the capture, including reverse drags.
+        const auto selection = QRect(newTopLeft, newTopLeft)
+                                 .united(QRect(newBottomRight, newBottomRight));
+        setSelectionRect(selection.intersected(bounds));
         m_activeSide = getProperSide(m_activeSide, geom);
     }
-    m_dragStartPos = e->pos();
+    m_dragStartPos = pos;
 }
 
 void SelectionWidget::paintEvent(QPaintEvent*)
@@ -387,38 +436,40 @@ void SelectionWidget::paintEvent(QPaintEvent*)
     if (!p.isActive()) {
         return;
     }
-    p.setPen(m_color);
-    p.drawRect(rect() + QMargins(0, 0, -1, -1));
+    p.setPen(QPen(m_color, 2));
+    p.drawRect(m_selectionRect.adjusted(1, 1, 0, 0));
     p.setRenderHint(QPainter::Antialiasing);
-    p.setBrush(m_color);
-    for (auto rectangle : handlerAreas()) {
+    p.setPen(QPen(m_color.darker(122), 1.5));
+    p.setBrush(Qt::white);
+    for (const auto& rectangle : { m_TLHandle,
+                                   m_TRHandle,
+                                   m_BLHandle,
+                                   m_BRHandle,
+                                   m_LHandle,
+                                   m_THandle,
+                                   m_RHandle,
+                                   m_BHandle }) {
         p.drawEllipse(rectangle);
-    }
-}
-
-void SelectionWidget::resizeEvent(QResizeEvent*)
-{
-    updateAreas();
-    if (isVisible()) {
-        emit geometryChanged();
-    }
-}
-
-void SelectionWidget::moveEvent(QMoveEvent*)
-{
-    updateAreas();
-    if (isVisible()) {
-        emit geometryChanged();
     }
 }
 
 void SelectionWidget::showEvent(QShowEvent*)
 {
+    if (m_preview.isValid()) {
+        parentWidget()->update(m_preview);
+    }
     emit visibilityChanged();
 }
 
 void SelectionWidget::hideEvent(QHideEvent*)
 {
+    m_selectionRect = {};
+    m_pressed = false;
+    m_keySettleTimer.stop();
+    if (!m_regions.isEmpty()) {
+        previewAt(parentWidget()->mapFromGlobal(QCursor::pos()));
+        parentWidget()->update();
+    }
     emit visibilityChanged();
 }
 
@@ -429,67 +480,67 @@ void SelectionWidget::updateColor(const QColor& c)
 
 void SelectionWidget::moveLeft()
 {
-    setGeometryByKeyboard(geometry().adjusted(-1, 0, -1, 0));
+    setGeometryByKeyboard(m_selectionRect.adjusted(-1, 0, -1, 0));
 }
 
 void SelectionWidget::moveRight()
 {
-    setGeometryByKeyboard(geometry().adjusted(1, 0, 1, 0));
+    setGeometryByKeyboard(m_selectionRect.adjusted(1, 0, 1, 0));
 }
 
 void SelectionWidget::moveUp()
 {
-    setGeometryByKeyboard(geometry().adjusted(0, -1, 0, -1));
+    setGeometryByKeyboard(m_selectionRect.adjusted(0, -1, 0, -1));
 }
 
 void SelectionWidget::moveDown()
 {
-    setGeometryByKeyboard(geometry().adjusted(0, 1, 0, 1));
+    setGeometryByKeyboard(m_selectionRect.adjusted(0, 1, 0, 1));
 }
 
 void SelectionWidget::resizeLeft()
 {
-    setGeometryByKeyboard(geometry().adjusted(0, 0, -1, 0));
+    setGeometryByKeyboard(m_selectionRect.adjusted(0, 0, -1, 0));
 }
 
 void SelectionWidget::resizeRight()
 {
-    setGeometryByKeyboard(geometry().adjusted(0, 0, 1, 0));
+    setGeometryByKeyboard(m_selectionRect.adjusted(0, 0, 1, 0));
 }
 
 void SelectionWidget::resizeUp()
 {
-    setGeometryByKeyboard(geometry().adjusted(0, 0, 0, -1));
+    setGeometryByKeyboard(m_selectionRect.adjusted(0, 0, 0, -1));
 }
 
 void SelectionWidget::resizeDown()
 {
-    setGeometryByKeyboard(geometry().adjusted(0, 0, 0, 1));
+    setGeometryByKeyboard(m_selectionRect.adjusted(0, 0, 0, 1));
 }
 
 void SelectionWidget::symResizeLeft()
 {
-    setGeometryByKeyboard(geometry().adjusted(1, 0, -1, 0));
+    setGeometryByKeyboard(m_selectionRect.adjusted(1, 0, -1, 0));
 }
 
 void SelectionWidget::symResizeRight()
 {
-    setGeometryByKeyboard(geometry().adjusted(-1, 0, 1, 0));
+    setGeometryByKeyboard(m_selectionRect.adjusted(-1, 0, 1, 0));
 }
 
 void SelectionWidget::symResizeUp()
 {
-    setGeometryByKeyboard(geometry().adjusted(0, -1, 0, 1));
+    setGeometryByKeyboard(m_selectionRect.adjusted(0, -1, 0, 1));
 }
 
 void SelectionWidget::symResizeDown()
 {
-    setGeometryByKeyboard(geometry().adjusted(0, 1, 0, -1));
+    setGeometryByKeyboard(m_selectionRect.adjusted(0, 1, 0, -1));
 }
 
 void SelectionWidget::updateAreas()
 {
-    QRect r = rect();
+    const QRect r = m_selectionRect;
     m_TLArea.moveTo(r.topLeft() + m_areaOffset);
     m_TRArea.moveTo(r.topRight() + m_areaOffset);
     m_BLArea.moveTo(r.bottomLeft() + m_areaOffset);
@@ -553,21 +604,23 @@ void SelectionWidget::updateCursor()
     }
 }
 
+QRect SelectionWidget::boundedMove(QRect target) const
+{
+    const auto bounds = parentWidget()->rect();
+    target.setSize(target.size().boundedTo(bounds.size()));
+    target.moveLeft(qBound(0, target.left(), bounds.width() - target.width()));
+    target.moveTop(qBound(0, target.top(), bounds.height() - target.height()));
+    return target;
+}
+
 void SelectionWidget::setGeometryByKeyboard(const QRect& r)
 {
-    static QTimer timer;
-    QRect rectangle = r.intersected(parentWidget()->rect());
-    if (rectangle.width() <= 0) {
-        rectangle.setWidth(1);
+    const auto rectangle = r.size() == m_selectionRect.size()
+                             ? boundedMove(r)
+                             : r.intersected(parentWidget()->rect());
+    if (rectangle.isEmpty() || rectangle == m_selectionRect) {
+        return;
     }
-    if (rectangle.height() <= 0) {
-        rectangle.setHeight(1);
-    }
-    setGeometry(rectangle);
-    connect(&timer,
-            &QTimer::timeout,
-            this,
-            &SelectionWidget::geometrySettled,
-            Qt::UniqueConnection);
-    timer.start(400);
+    setSelectionRect(rectangle);
+    m_keySettleTimer.start(160);
 }

@@ -1,38 +1,22 @@
-#include <QSystemTrayIcon>
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2017-2019 Alejandro Sirgo Rica & Contributors
 
 #pragma once
 
-class QAction;
+#include <QSystemTrayIcon>
+
+class QMenu;
 
 class TrayIcon : public QSystemTrayIcon
 {
     Q_OBJECT
 public:
-    TrayIcon(QObject* parent = nullptr);
-    virtual ~TrayIcon();
-
-#if !defined(DISABLE_UPDATE_CHECKER)
-    QAction* appUpdates();
-#endif
+    explicit TrayIcon(QObject* parent = nullptr);
+    ~TrayIcon() override;
 
 private:
-    void initTrayIcon();
     void initMenu();
-    void initScreenMenu();
-    void updateCaptureActionShortcut();
-#if !defined(DISABLE_UPDATE_CHECKER)
-    void updateCheckUpdatesMenuVisibility();
-#endif
-
     void startGuiCapture();
-    void startGuiCaptureOnScreen(int screenIndex);
 
     QMenu* m_menu;
-    QMenu* m_screenMenu;
-    QAction* m_captureAction;
-    QAction* m_launcherAction;
-    QAction* m_infoAction;
-#if !defined(DISABLE_UPDATE_CHECKER)
-    QAction* m_appUpdates;
-#endif
 };

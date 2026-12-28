@@ -16,6 +16,7 @@ class TextTool : public CaptureTool
 {
     Q_OBJECT
 public:
+    static constexpr int basePointSize = 8;
     explicit TextTool(QObject* parent = nullptr);
     ~TextTool() override;
 
@@ -33,6 +34,7 @@ public:
 
     QWidget* widget() override;
     QWidget* configurationWidget() override;
+    QColor drawColor() const override { return m_color; }
     CaptureTool* copy(QObject* parent = nullptr) override;
 
     void process(QPainter& painter, const QPixmap& pixmap) override;
@@ -69,6 +71,7 @@ private slots:
 
 private:
     void closeEditor();
+    void refreshFont();
 
     QFont m_font;
     Qt::AlignmentFlag m_alignment;
@@ -76,7 +79,7 @@ private:
     QString m_textOld;
     int m_size;
     QColor m_color;
-    QRect m_textArea;
+    mutable QRect m_textArea;
     QPointer<TextWidget> m_widget;
     QPointer<TextConfig> m_confW;
     QPoint m_currentPos;

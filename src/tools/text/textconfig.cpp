@@ -109,8 +109,22 @@ TextConfig::TextConfig(QWidget* parent)
     modifiersLayout->addWidget(m_underlineButton);
     modifiersLayout->addWidget(m_weightButton);
     modifiersLayout->addWidget(m_italicButton);
+    for (auto* button : { m_strikeOutButton,
+                          m_underlineButton,
+                          m_weightButton,
+                          m_italicButton,
+                          m_leftAlignButton,
+                          m_centerAlignButton,
+                          m_rightAlignButton }) {
+        button->setMinimumSize(32, 30);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setAccessibleName(button->toolTip());
+        button->setIconSize(QSize(19, 19));
+        button->setCursor(Qt::PointingHandCursor);
+    }
+    modifiersLayout->addSpacing(8);
+    modifiersLayout->addLayout(alignmentLayout);
     m_layout->addLayout(modifiersLayout);
-    m_layout->addLayout(alignmentLayout);
 }
 
 void TextConfig::setFontFamily(const QString& fontFamily)

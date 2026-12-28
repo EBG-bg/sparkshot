@@ -11,12 +11,12 @@
 
 int GlobalValues::buttonBaseSize()
 {
-    return QFontMetrics(qApp->font()).lineSpacing() * 2.2;
+    return qMax(qRound(QFontMetrics(qApp->font()).lineSpacing() * 2.6), 44);
 }
 
 QString GlobalValues::versionInfo()
 {
-    return QStringLiteral("Flameshot " APP_VERSION " (" FLAMESHOT_GIT_HASH ")"
+    return QStringLiteral("SparkShot " APP_VERSION " (" FLAMESHOT_GIT_HASH ")"
                           "\nCompiled with Qt " QT_VERSION_STR);
 }
 

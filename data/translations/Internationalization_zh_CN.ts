@@ -29,7 +29,7 @@
     <message>
         <location filename="../../src/tools/accept/accepttool.cpp" line="31"/>
         <source>Accept</source>
-        <translation>接受</translation>
+        <translation>完成</translation>
     </message>
     <message>
         <location filename="../../src/tools/accept/accepttool.cpp" line="41"/>
@@ -42,7 +42,7 @@
     <message>
         <location filename="../../src/tools/launcher/applaunchertool.cpp" line="23"/>
         <source>App Launcher</source>
-        <translation>应用启动器</translation>
+        <translation>打开工具</translation>
     </message>
     <message>
         <location filename="../../src/tools/launcher/applaunchertool.cpp" line="33"/>
@@ -86,6 +86,18 @@
 </context>
 <context>
     <name>ArrowTool</name>
+    <message>
+        <source>Arrow style:</source>
+        <translation>箭头样式</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>标准</translation>
+    </message>
+    <message>
+        <source>Curved</source>
+        <translation>弧形</translation>
+    </message>
     <message>
         <location filename="../../src/tools/arrow/arrowtool.cpp" line="78"/>
         <source>Arrow</source>
@@ -236,13 +248,13 @@
     </message>
     <message>
         <location filename="../../src/widgets/capture/capturewidget.cpp" line="483"/>
-        <source>Show color picker</source>
-        <translation>显示颜色选择器</translation>
+        <source>Tool options</source>
+        <translation>调整当前工具</translation>
     </message>
     <message>
         <location filename="../../src/widgets/capture/capturewidget.cpp" line="485"/>
-        <source>Open side panel</source>
-        <translation>打开侧边栏</translation>
+        <source>Toggle tool options</source>
+        <translation>展开或收起工具选项</translation>
     </message>
     <message>
         <location filename="../../src/widgets/capture/capturewidget.cpp" line="486"/>
@@ -271,13 +283,13 @@
     </message>
     <message>
         <location filename="../../src/widgets/capture/capturewidget.cpp" line="777"/>
-        <source>Flameshot has lost focus. Keyboard shortcuts won&apos;t work until you click somewhere.</source>
-        <translation>火焰截图丢失了屏幕焦点。您需要点击一次屏幕才能正常使用键盘快捷键。</translation>
+        <source>SparkShot has lost focus. Keyboard shortcuts won&apos;t work until you click somewhere.</source>
+        <translation>SparkShot 丢失了屏幕焦点。请单击窗口以恢复键盘快捷键。</translation>
     </message>
     <message>
         <location filename="../../src/widgets/capture/capturewidget.cpp" line="783"/>
-        <source>Configuration error resolved. Launch `flameshot gui` again to apply it.</source>
-        <translation>已解决配置文件错误。请再次运行 `flameshot gui` 命令以应用更改。</translation>
+        <source>Configuration error resolved. Launch `sparkshot gui` again to apply it.</source>
+        <translation>已解决配置文件错误。请再次运行 `sparkshot gui` 命令以应用更改。</translation>
     </message>
     <message>
         <source>Select an area with the mouse, or press Esc to exit.
@@ -302,7 +314,7 @@ Press Space to open the side panel.</source>
     <message>
         <location filename="../../src/tools/circlecount/circlecounttool.cpp" line="69"/>
         <source>Circle Counter</source>
-        <translation>圆圈计数</translation>
+        <translation>序号</translation>
     </message>
     <message>
         <location filename="../../src/tools/circlecount/circlecounttool.cpp" line="87"/>
@@ -315,7 +327,7 @@ Press Space to open the side panel.</source>
     <message>
         <location filename="../../src/tools/circle/circletool.cpp" line="21"/>
         <source>Circle</source>
-        <translation>圆环</translation>
+        <translation>椭圆</translation>
     </message>
     <message>
         <location filename="../../src/tools/circle/circletool.cpp" line="31"/>
@@ -1606,7 +1618,7 @@ Please solve them manually in the configuration file.</source>
     <message>
         <location filename="../../src/tools/imgupload/imguploadertool.cpp" line="23"/>
         <source>Image Uploader</source>
-        <translation>图像上传工具</translation>
+        <translation>上传图片</translation>
     </message>
     <message>
         <location filename="../../src/tools/imgupload/imguploadertool.cpp" line="33"/>
@@ -1819,7 +1831,7 @@ Please solve them manually in the configuration file.</source>
     <message>
         <location filename="../../src/tools/marker/markertool.cpp" line="24"/>
         <source>Marker</source>
-        <translation>标记</translation>
+        <translation>荧光笔</translation>
     </message>
     <message>
         <location filename="../../src/tools/marker/markertool.cpp" line="34"/>
@@ -1842,7 +1854,7 @@ Click to select</source>
     <message>
         <location filename="../../src/tools/move/movetool.cpp" line="24"/>
         <source>Move</source>
-        <translation>移动</translation>
+        <translation>移动选区</translation>
     </message>
     <message>
         <location filename="../../src/tools/move/movetool.cpp" line="34"/>
@@ -1855,7 +1867,7 @@ Click to select</source>
     <message>
         <location filename="../../src/tools/pencil/penciltool.cpp" line="18"/>
         <source>Pencil</source>
-        <translation>铅笔</translation>
+        <translation>画笔</translation>
     </message>
     <message>
         <location filename="../../src/tools/pencil/penciltool.cpp" line="28"/>
@@ -1868,7 +1880,7 @@ Click to select</source>
     <message>
         <location filename="../../src/tools/pin/pintool.cpp" line="24"/>
         <source>Pin Tool</source>
-        <translation>贴图工具</translation>
+        <translation>贴图</translation>
     </message>
     <message>
         <location filename="../../src/tools/pin/pintool.cpp" line="34"/>
@@ -1924,12 +1936,12 @@ Click to select</source>
     <message>
         <location filename="../../src/tools/pixelate/pixelatetool.cpp" line="28"/>
         <source>Pixelate</source>
-        <translation>像素化</translation>
+        <translation>马赛克</translation>
     </message>
     <message>
         <location filename="../../src/tools/pixelate/pixelatetool.cpp" line="38"/>
         <source>Set Pixelate as the paint tool.</source>
-        <translation>将像素化设置为绘画工具。</translation>
+        <translation>拖动遮盖敏感内容，用滑块或滚轮调节方块大小。</translation>
     </message>
     <message>
         <source>Set Pixelate as the paint tool</source>
@@ -2593,7 +2605,7 @@ You may need to escape the &apos;#&apos; sign as in &apos;\#FFF&apos;</source>
     <message>
         <location filename="../../src/tools/selection/selectiontool.cpp" line="26"/>
         <source>Rectangular Selection</source>
-        <translation>矩形选择</translation>
+        <translation>矩形框</translation>
     </message>
     <message>
         <location filename="../../src/tools/selection/selectiontool.cpp" line="36"/>
@@ -2802,7 +2814,46 @@ You may need to escape the &apos;#&apos; sign as in &apos;\#FFF&apos;</source>
     </message>
 </context>
 <context>
+    <name>CaptureToolButton</name>
+    <message>
+        <source>Right-click for options</source>
+        <translation>右键展开选项</translation>
+    </message>
+</context>
+<context>
     <name>SidePanelWidget</name>
+    <message>
+        <source>Choose color</source>
+        <translation>选择颜色</translation>
+    </message>
+    <message>
+        <source>Custom color</source>
+        <translation>自定义颜色</translation>
+    </message>
+    <message>
+        <source>Strength</source>
+        <translation>强度</translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation>字号</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>大小</translation>
+    </message>
+    <message>
+        <source>Bring forward</source>
+        <translation>上移一层</translation>
+    </message>
+    <message>
+        <source>Send backward</source>
+        <translation>下移一层</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
     <message>
         <source>Active thickness:</source>
         <translation type="vanished">当前宽度：</translation>
@@ -2828,12 +2879,32 @@ You may need to escape the &apos;#&apos; sign as in &apos;\#FFF&apos;</source>
     <message>
         <location filename="../../src/widgets/panel/sidepanelwidget.cpp" line="78"/>
         <source>Grab Color</source>
-        <translation>获取颜色</translation>
+        <translation>吸管取色</translation>
     </message>
     <message>
         <location filename="../../src/widgets/panel/sidepanelwidget.cpp" line="85"/>
         <source>Display grid</source>
         <translation>显示网格</translation>
+    </message>
+    <message>
+        <source>Current color</source>
+        <translation>当前颜色</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>更多</translation>
+    </message>
+    <message>
+        <source>Less</source>
+        <translation>收起</translation>
+    </message>
+    <message>
+        <source>Thickness</source>
+        <translation>粗细</translation>
+    </message>
+    <message>
+        <source>Adjust the active tool thickness</source>
+        <translation>调整当前工具粗细</translation>
     </message>
 </context>
 <context>
@@ -2841,7 +2912,7 @@ You may need to escape the &apos;#&apos; sign as in &apos;\#FFF&apos;</source>
     <message>
         <location filename="../../src/tools/sizedecrease/sizedecreasetool.cpp" line="38"/>
         <source>Decrease Tool Size</source>
-        <translation>减小工具尺寸</translation>
+        <translation>减小粗细</translation>
     </message>
     <message>
         <location filename="../../src/tools/sizedecrease/sizedecreasetool.cpp" line="48"/>
@@ -2854,7 +2925,7 @@ You may need to escape the &apos;#&apos; sign as in &apos;\#FFF&apos;</source>
     <message>
         <location filename="../../src/tools/sizeincrease/sizeincreasetool.cpp" line="38"/>
         <source>Increase Tool Size</source>
-        <translation>增大工具尺寸</translation>
+        <translation>增大粗细</translation>
     </message>
     <message>
         <location filename="../../src/tools/sizeincrease/sizeincreasetool.cpp" line="48"/>
@@ -3024,7 +3095,7 @@ You may need to escape the &apos;#&apos; sign as in &apos;\#FFF&apos;</source>
     <message>
         <location filename="../../src/tools/text/texttool.cpp" line="73"/>
         <source>Text</source>
-        <translation>文本</translation>
+        <translation>文字</translation>
     </message>
     <message>
         <location filename="../../src/tools/text/texttool.cpp" line="97"/>
@@ -3033,7 +3104,34 @@ You may need to escape the &apos;#&apos; sign as in &apos;\#FFF&apos;</source>
     </message>
 </context>
 <context>
+    <name>CaptureHotkey</name>
+    <message>
+        <source>Invalid shortcut in sparkshot.ini. Try Ctrl+Alt+A.</source>
+        <translation>sparkshot.ini 中的截图快捷键格式有误，请参考 Ctrl+Alt+A。</translation>
+    </message>
+    <message>
+        <source>Cannot register %1. It may be in use.</source>
+        <translation>无法启用 %1，可能已被其他程序占用。</translation>
+    </message>
+    <message>
+        <source>Still using %1.</source>
+        <translation>继续使用 %1。</translation>
+    </message>
+    <message>
+        <source>Click the tray icon to capture.</source>
+        <translation>可以单击托盘图标截图。</translation>
+    </message>
+</context>
+<context>
     <name>TrayIcon</name>
+    <message>
+        <source>Delayed capture</source>
+        <translation>延时截图</translation>
+    </message>
+    <message>
+        <source>Cancel delayed capture</source>
+        <translation>取消延时截图</translation>
+    </message>
     <message>
         <location filename="../../src/widgets/trayicon.cpp" line="112"/>
         <source>&amp;Take Screenshot</source>
@@ -3081,8 +3179,8 @@ You may need to escape the &apos;#&apos; sign as in &apos;\#FFF&apos;</source>
     </message>
     <message>
         <location filename="../../src/widgets/trayicon.cpp" line="176"/>
-        <source>&amp;Quit</source>
-        <translation>退出(&amp;Q)</translation>
+        <source>Quit</source>
+        <translation>退出</translation>
     </message>
     <message>
         <location filename="../../src/widgets/trayicon.cpp" line="181"/>

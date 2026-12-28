@@ -135,7 +135,7 @@ void CircleCountTool::process(QPainter& painter, const QPixmap& pixmap)
         painter.drawPath(path);
     }
 
-    if (ConfigHandler().drawCircleCounterOutline()) {
+    if (ConfigHandler::getInstance()->drawCircleCounterOutline()) {
         painter.setPen(contrastColor);
         painter.setBrush(antiContrastColor);
         painter.drawEllipse(points().first,

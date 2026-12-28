@@ -1,7 +1,6 @@
 #include "colorgrabwidget.h"
 #include "core/qguiappcurrentscreen.h"
 #include "widgets/capture/overlaymessage.h"
-#include "widgets/panel/sidepanelwidget.h"
 
 #include <QApplication>
 #include <QDebug>
@@ -39,8 +38,9 @@ ColorGrabWidget::ColorGrabWidget(QPixmap* p, QWidget* parent)
     setAttribute(Qt::WA_QuitOnClose, false);
     // On Windows: don't activate the widget so CaptureWidget remains active
     setAttribute(Qt::WA_ShowWithoutActivating);
-    setWindowFlags(Qt::BypassWindowManagerHint | Qt::WindowStaysOnTopHint |
-                   Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus);
+    setWindowFlags(Qt::Tool | Qt::BypassWindowManagerHint |
+                   Qt::WindowStaysOnTopHint | Qt::FramelessWindowHint |
+                   Qt::WindowDoesNotAcceptFocus);
     setMouseTracking(true);
 }
 
@@ -50,6 +50,7 @@ void ColorGrabWidget::startGrabbing()
     // With this method we just need to make sure that mouse press and release
     // events get consumed before they reach their target widget.
     // This is undone in the destructor.
+    m_color = getColorAtPoint(cursorPos());
     qApp->setOverrideCursor(Qt::CrossCursor);
     qApp->installEventFilter(this);
     OverlayMessage::pushKeyMap(
@@ -155,27 +156,27 @@ QPoint ColorGrabWidget::cursorPos() const
     return QCursor::pos(QGuiAppCurrentScreen().currentScreen());
 }
 
-/// @note The point is in screen coordinates.
+QPoint ColorGrabWidget::imagePoint(const QPoint& global) const
+{
+    const auto* capture = parentWidget()->window();
+    const QPoint local = capture->mapFromGlobal(global);
+    const qreal scale = m_pixmap->devicePixelRatio();
+    return QPoint(qFloor(local.x() * scale), qFloor(local.y() * scale));
+}
+
 QColor ColorGrabWidget::getColorAtPoint(const QPoint& p) const
 {
-    if (m_extraZoomActive && geometry().contains(p)) {
-        QPoint point = mapFromGlobal(p);
-        // we divide coordinate-wise to avoid rounding to nearest
-        return m_previewImage.pixel(
-          QPoint(point.x() / ZOOM2, point.y() / ZOOM2));
+    if (m_extraZoomActive && isVisible() && geometry().contains(p)) {
+        const QPoint local = mapFromGlobal(p);
+        const auto color =
+          m_previewImage.pixelColor(local.x() / ZOOM2, local.y() / ZOOM2);
+        return color.alpha() ? color : QColor();
     }
-    QPoint point = p;
-#if defined(Q_OS_MACOS)
-    QScreen* currentScreen = QGuiAppCurrentScreen().currentScreen();
-    if (currentScreen) {
-        point = QPoint((p.x() - currentScreen->geometry().x()) *
-                         currentScreen->devicePixelRatio(),
-                       (p.y() - currentScreen->geometry().y()) *
-                         currentScreen->devicePixelRatio());
+    const auto point = imagePoint(p);
+    if (!m_pixmap->rect().contains(point)) {
+        return {};
     }
-#endif
-    QPixmap pixel = m_pixmap->copy(QRect(point, point));
-    return pixel.toImage().pixel(0, 0);
+    return m_pixmap->copy(QRect(point, QSize(1, 1))).toImage().pixelColor(0, 0);
 }
 
 void ColorGrabWidget::setExtraZoomActive(bool active)
@@ -205,26 +206,23 @@ void ColorGrabWidget::updateWidget()
     // Set window size and move its center to the mouse cursor
     QRect rect(0, 0, width, width);
 
-    auto realCursorPos = cursorPos();
-    auto adjustedCursorPos = realCursorPos;
-
-#if defined(Q_OS_MACOS)
-    QScreen* currentScreen = QGuiAppCurrentScreen().currentScreen();
-    if (currentScreen) {
-        adjustedCursorPos =
-          QPoint((realCursorPos.x() - currentScreen->geometry().x()) *
-                   currentScreen->devicePixelRatio(),
-                 (realCursorPos.y() - currentScreen->geometry().y()) *
-                   currentScreen->devicePixelRatio());
-    }
-#endif
-
-    rect.moveCenter(cursorPos());
+    const auto cursor = cursorPos();
+    const auto adjustedCursorPos = imagePoint(cursor);
+    rect.moveCenter(cursor);
     setGeometry(rect);
     // Store a pixmap containing the zoomed-in section around the cursor
     QRect sourceRect(0, 0, width / zoom, width / zoom);
     sourceRect.moveCenter(adjustedCursorPos);
-    m_previewImage = m_pixmap->copy(sourceRect).toImage();
+    // Keep the sampled pixel centred even at a monitor edge.
+    m_previewImage = QImage(sourceRect.size(), QImage::Format_ARGB32);
+    m_previewImage.fill(Qt::transparent);
+    const auto visible = sourceRect.intersected(m_pixmap->rect());
+    if (!visible.isEmpty()) {
+        QPainter imagePainter(&m_previewImage);
+        auto crop = m_pixmap->copy(visible);
+        crop.setDevicePixelRatio(1);
+        imagePainter.drawPixmap(visible.topLeft() - sourceRect.topLeft(), crop);
+    }
     // Repaint
     update();
 }

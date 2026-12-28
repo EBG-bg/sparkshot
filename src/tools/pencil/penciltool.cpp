@@ -35,11 +35,30 @@ CaptureTool* PencilTool::copy(QObject* parent)
     return tool;
 }
 
+QRect PencilTool::lastSegmentBounds() const
+{
+    // A one-pixel stroke uses Qt's thin-line rasteriser. Clipping that path
+    // changes its edge colour, so keep it intact.
+    if (size() == 1 || m_points.size() < 2) {
+        return boundingRect().adjusted(-3, -3, 3, 3);
+    }
+    const auto& from = m_points.at(m_points.size() - 2);
+    const auto& to = m_points.constLast();
+    // The previous end cap becomes a join when the next point arrives.
+    const int pad = size() + 3;
+    auto dirty = QRect(from, from).united(QRect(to, to));
+    if (m_points.size() >= 3) {
+        const auto& previous = m_points.at(m_points.size() - 3);
+        dirty |= QRect(previous, previous);
+    }
+    return dirty.adjusted(-pad, -pad, pad, pad);
+}
+
 void PencilTool::process(QPainter& painter, const QPixmap& pixmap)
 {
     Q_UNUSED(pixmap)
     painter.setPen(QPen(m_color, size()));
-    painter.drawPolyline(m_points.data(), m_points.size());
+    painter.drawPolyline(m_points.constData(), m_points.size());
 }
 
 void PencilTool::paintMousePreview(QPainter& painter,

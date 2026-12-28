@@ -2,14 +2,13 @@
 
 #include <QWidget>
 
-class SidePanelWidget;
 class OverlayMessage;
 
 class ColorGrabWidget : public QWidget
 {
     Q_OBJECT
 public:
-    ColorGrabWidget(QPixmap* p, QWidget* parent = nullptr);
+    ColorGrabWidget(QPixmap* p, QWidget* parent);
 
     void startGrabbing();
 
@@ -26,6 +25,7 @@ private:
     void showEvent(QShowEvent* event) override;
 
     QPoint cursorPos() const;
+    QPoint imagePoint(const QPoint& global) const;
     QColor getColorAtPoint(const QPoint& point) const;
     void setExtraZoomActive(bool active);
     void setMagnifierActive(bool active);

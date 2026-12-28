@@ -6,29 +6,29 @@
 #include "tools/capturetool.h"
 
 #include <QList>
-#include <QPointer>
+#include <QSharedPointer>
 
-class CaptureToolObjects : public QObject
+// History shares unmodified annotations. Start a change with edit() so that
+// an earlier snapshot never receives the user's next stroke or style change.
+class CaptureToolObjects
 {
 public:
-    explicit CaptureToolObjects(QObject* parent = nullptr);
-    QList<QPointer<CaptureTool>> captureToolObjects();
-    void append(const QPointer<CaptureTool>& captureTool);
-    void insert(int index, const QPointer<CaptureTool>& captureTool);
-    void removeAt(int index);
-    void clear();
-    int size();
-    int find(const QPoint& pos, QSize captureSize);
-    QPointer<CaptureTool> at(int index);
-    CaptureToolObjects& operator=(const CaptureToolObjects& other);
+    void append(CaptureTool* tool);
+    void removeAt(int index) { m_items.removeAt(index); }
+    void move(int from, int to) { m_items.move(from, to); }
+    void clear() { m_items.clear(); }
+    int size() const { return m_items.size(); }
+    int find(const QPoint& pos, QSize captureSize) const;
+    struct Difference
+    {
+        QRect bounds;
+        int sharedPrefix;
+    };
+    Difference differenceFrom(const CaptureToolObjects& previous) const;
+    CaptureTool* at(int index) const;
+    CaptureTool* edit(int index);
+    bool operator==(const CaptureToolObjects& other) const = default;
 
 private:
-    int findWithRadius(QPainter& painter,
-                       QPixmap& pixmap,
-                       const QPoint& pos,
-                       int radius = 0);
-
-    // class members
-    QList<QPointer<CaptureTool>> m_captureToolObjects;
-    QVector<QImage> m_imageCache;
+    QList<QSharedPointer<CaptureTool>> m_items;
 };

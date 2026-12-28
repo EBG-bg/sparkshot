@@ -3,53 +3,41 @@
 
 #pragma once
 
-#include "capturebutton.h"
 #include "tools/capturetool.h"
+#include <QPushButton>
 
-#include <QMap>
-#include <QVector>
-
-class QWidget;
-class QPropertyAnimation;
-
-class CaptureToolButton : public CaptureButton
+class CaptureToolButton : public QPushButton
 {
     Q_OBJECT
 
 public:
-    explicit CaptureToolButton(const CaptureTool::Type,
+    explicit CaptureToolButton(CaptureTool::Type type,
                                QWidget* parent = nullptr);
-    ~CaptureToolButton();
 
     static const QList<CaptureTool::Type>& getIterableButtonTypes();
-    static int getPriorityByButton(CaptureTool::Type);
+    static int getPriorityByButton(CaptureTool::Type type);
 
-    QString name() const;
-    QString description() const;
-    QIcon icon() const;
-    CaptureTool* tool() const;
-
-    void setColor(const QColor& c);
-    void animatedShow();
-
-protected:
-    void mousePressEvent(QMouseEvent* e) override;
-    static QList<CaptureTool::Type> iterableButtonTypes;
-
-    CaptureTool* m_tool;
+    CaptureTool* tool() const { return m_tool; }
+    const QString& shortcutText() const { return m_shortcut; }
+    bool hasOptions() const;
+    void setColor(const QColor& color);
+    void setActive(bool active, const QColor& contrast = {});
 
 signals:
     void pressedButtonLeftClick(CaptureToolButton*);
     void pressedButtonRightClick(CaptureToolButton*);
 
+protected:
+    void mousePressEvent(QMouseEvent* event) override;
+    void enterEvent(QEnterEvent* event) override;
+    void leaveEvent(QEvent* event) override;
+    void paintEvent(QPaintEvent*) override;
+
 private:
-    CaptureToolButton(QWidget* parent = nullptr);
-    CaptureTool::Type m_buttonType;
-
-    QPropertyAnimation* m_emergeAnimation;
-
-    static QColor m_mainColor;
-
-    void initButton();
-    void updateIcon();
+    bool isPrimary() const;
+    CaptureTool* m_tool;
+    QString m_shortcut;
+    QColor m_accent;
+    QColor m_contrast;
+    bool m_active = false;
 };

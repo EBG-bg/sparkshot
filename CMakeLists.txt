@@ -1,16 +1,16 @@
 cmake_minimum_required(VERSION 3.22)
 # cmake_policy(SET CMP0076 OLD)
 
-set(FLAMESHOT_VERSION 15.0.0)
+set(FLAMESHOT_VERSION 1.0.0)
 
-# Flameshot-org
-set(GIT_API_URL "https://api.github.com/repos/flameshot-org/flameshot/releases/latest")
+# SparkShot project releases
+set(GIT_API_URL "https://api.github.com/repos/EBG-bg/sparkshot/releases/latest")
 
 project(
-  flameshot
+  sparkshot
   VERSION ${FLAMESHOT_VERSION}
   LANGUAGES CXX)
-set(PROJECT_NAME_CAPITALIZED "Flameshot")
+set(PROJECT_NAME_CAPITALIZED "SparkShot")
 
 include(FetchContent)
 #Must be set before fetching external content!
@@ -70,7 +70,7 @@ if(WIN32)
   add_definitions(-DFLAMESHOT_VERSION_MAJOR=${CMAKE_PROJECT_VERSION_MAJOR})
   add_definitions(-DFLAMESHOT_VERSION_MINOR=${CMAKE_PROJECT_VERSION_MINOR})
   add_definitions(-DFLAMESHOT_VERSION_BUGFIX=${CMAKE_PROJECT_VERSION_PATCH})
-  add_definitions(-DFLAMESHOT_VERSION_BUILD=1)
+  add_definitions(-DFLAMESHOT_VERSION_BUILD=0)
   add_definitions(-DFLAMESHOT_VERSION_STRING="${PROJECT_VERSION}")
 elseif(APPLE)
   set(Qt6_DIR "$(brew --prefix qt6)/lib/cmake/Qt6/" CACHE PATH "directory where Qt6Config.cmake exists.")
@@ -89,7 +89,7 @@ option(USE_KDSINGLEAPPLICATION "Use KDSingleApplication library" ON)
 option(USE_BUNDLED_KDSINGLEAPPLICATION "Use a bundled version of the KDSingleApplication library" ${USE_KDSINGLEAPPLICATION})
 option(USE_LAUNCHER_ABSOLUTE_PATH "Use absolute path for the desktop launcher" ON)
 option(USE_WAYLAND_CLIPBOARD "USE KF Gui Wayland Clipboard" OFF)
-option(DISABLE_UPDATE_CHECKER "Disable check for updates" OFF)
+option(DISABLE_UPDATE_CHECKER "Disable check for updates" ON)
 option(ENABLE_IMGUR "Enable Imgur Uploader" OFF)
 
 if(ENABLE_IMGUR)
@@ -125,7 +125,7 @@ if(USE_KDSINGLEAPPLICATION)
 
     # Check if KDSingleApplication is available locally
     if(EXISTS "${CMAKE_SOURCE_DIR}/external/KDSingleApplication/CMakeLists.txt")
-      add_subdirectory("${CMAKE_SOURCE_DIR}/external/KDSingleApplication")
+      add_subdirectory("${CMAKE_SOURCE_DIR}/external/KDSingleApplication" EXCLUDE_FROM_ALL)
     else()
       FetchContent_Declare(
         kdsingleApplication
@@ -133,6 +133,10 @@ if(USE_KDSINGLEAPPLICATION)
         GIT_TAG v1.2.1
       )
       FetchContent_MakeAvailable(kdsingleApplication)
+      if(WIN32)
+        # Ship the linked application without the dependency's developer SDK.
+        set_property(DIRECTORY "${kdsingleapplication_SOURCE_DIR}" PROPERTY EXCLUDE_FROM_ALL TRUE)
+      endif()
     endif()
   else()
     find_package(KDSingleApplication-qt6 REQUIRED)
@@ -147,31 +151,37 @@ include(cmake/StaticAnalyzers.cmake)
 option(BUILD_STATIC_LIBS ON)
 
 if(WIN32 OR APPLE)
-  FetchContent_Declare(
-    qHotKey
-    GIT_REPOSITORY https://github.com/flameshot-org/QHotkey
-    GIT_TAG master
-  )
-  FetchContent_MakeAvailable(QHotKey)
+  if(EXISTS "${CMAKE_SOURCE_DIR}/external/QHotkey/CMakeLists.txt")
+    add_subdirectory("${CMAKE_SOURCE_DIR}/external/QHotkey" EXCLUDE_FROM_ALL)
+  else()
+    FetchContent_Declare(
+      qHotKey
+      GIT_REPOSITORY https://github.com/flameshot-org/QHotkey
+      GIT_TAG d7063877c14d5ae2b489dc70bbe02e76a43bf38b
+    )
+    FetchContent_MakeAvailable(QHotKey)
+  endif()
+endif()
+
+if(WIN32)
+  # Let the deployment step know whether the CRT DLLs are shipped app-local.
+  include(InstallRequiredSystemLibraries)
 endif()
 
 add_subdirectory(src)
 
 # CPack
-set(CPACK_PACKAGE_VENDOR "flameshot-org")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Powerful yet simple to use screenshot software.")
+set(CPACK_PACKAGE_VENDOR "SparkShot contributors")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "A lightweight screenshot and annotation tool.")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
-set(CPACK_PACKAGE_HOMEPAGE_URL "https://flameshot.org")
-set(CPACK_PACKAGE_CONTACT "flameshot-org developers <info@flameshot.org>")
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/EBG-bg/sparkshot")
+set(CPACK_PACKAGE_CONTACT "SparkShot contributors")
 set(CPACK_PACKAGE_ICON "${CMAKE_SOURCE_DIR}/data/img/app/org.flameshot.Flameshot.svg") # TODO: Can any generator make
 # use of this?
 set(CPACK_PACKAGE_DESCRIPTION_FILE "${CMAKE_SOURCE_DIR}/README.md") # TODO: Where is this used? Do we need a better
 # source?
 
 if(WIN32)
-  # Include all dynamically linked runtime libraries such as MSVCRxxx.dll
-  include(InstallRequiredSystemLibraries)
-
   if(USE_PORTABLE_CONFIG)
     set(CPACK_PACKAGE_FILE_NAME "${PROJECT_NAME}-${PROJECT_VERSION}-win64")
     set(CPACK_GENERATOR ZIP)
@@ -179,6 +189,7 @@ if(WIN32)
   else()
     set(CPACK_GENERATOR WIX ZIP)
     set(CPACK_PACKAGE_NAME "${PROJECT_NAME_CAPITALIZED}")
+    set(CPACK_PACKAGE_FILE_NAME "${PROJECT_NAME_CAPITALIZED}-${PROJECT_VERSION}-win64")
     set(CPACK_PACKAGE_INSTALL_DIRECTORY "${PROJECT_NAME_CAPITALIZED}")
     set(CPACK_PACKAGE_EXECUTABLES ${PROJECT_NAME} "${PROJECT_NAME_CAPITALIZED}")
     set(CPACK_CREATE_DESKTOP_LINKS ${PROJECT_NAME})
@@ -186,10 +197,7 @@ if(WIN32)
     # WIX (Windows .msi installer)
     # 48x48 pixels
     set(CPACK_WIX_PRODUCT_ICON "${CMAKE_SOURCE_DIR}/data/img/app/flameshot.ico")
-    # Supported languages can be found at http://wixtoolset.org/documentation/manual/v3/wixui/wixui_localization.html
-    # set(CPACK_WIX_CULTURES "ar-SA,bg-BG,ca-ES,hr-HR,cs-CZ,da-DK,nl-NL,en-US,et-EE,fi-FI,fr-FR,de-DE")
-    set(CPACK_WIX_UI_BANNER "${CMAKE_SOURCE_DIR}/packaging/win-installer/Bitmaps/CPACK_WIX_UI_BANNER.BMP")
-    set(CPACK_WIX_UI_DIALOG "${CMAKE_SOURCE_DIR}/packaging/win-installer/Bitmaps/CPACK_WIX_UI_DIALOG.BMP")
+    set(CPACK_WIX_CULTURES "zh-CN")
     set(CPACK_WIX_PROPERTY_ARPHELPLINK "${CPACK_PACKAGE_HOMEPAGE_URL}")
     set(CPACK_WIX_PROPERTY_ARPURLINFOABOUT "${CPACK_PACKAGE_HOMEPAGE_URL}")
     set(CPACK_WIX_ROOT_FEATURE_DESCRIPTION "${CPACK_PACKAGE_DESCRIPTION_SUMMARY}")
@@ -198,7 +206,7 @@ if(WIN32)
     set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/packaging/win-installer/LICENSE/GPL-3.0.txt")
     set(CPACK_RESOURCE_FILE_README "${CMAKE_SOURCE_DIR}/README.md")
 
-    set(CPACK_WIX_UPGRADE_GUID "26D8062A-66D9-48D9-8924-42090FB9B3F9")
+    set(CPACK_WIX_UPGRADE_GUID "5D17B388-D02D-4D1D-A223-D5203EB0F15D")
   endif()
 elseif(APPLE)
   set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY 0)

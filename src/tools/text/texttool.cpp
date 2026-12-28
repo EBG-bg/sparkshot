@@ -6,16 +6,19 @@
 #include "tools/text/textwidget.h"
 #include "utils/confighandler.h"
 
-#define BASE_POINT_SIZE 8
+namespace {
+constexpr int textPadding = 5;
+}
+
 #define MAX_INFO_LENGTH 24
 
 TextTool::TextTool(QObject* parent)
   : CaptureTool(parent)
   , m_size(1)
 {
-    QString fontFamily = ConfigHandler().fontFamily();
+    const auto fontFamily = ConfigHandler::getInstance()->fontFamily();
     if (!fontFamily.isEmpty()) {
-        m_font.setFamily(ConfigHandler().fontFamily());
+        m_font.setFamily(fontFamily);
     }
     m_alignment = Qt::AlignLeft;
 }
@@ -59,6 +62,11 @@ bool TextTool::showMousePreview() const
 
 QRect TextTool::boundingRect() const
 {
+    if (m_textArea.isEmpty() && !m_text.isEmpty()) {
+        const QFontMetrics metrics(m_font);
+        const auto size = metrics.boundingRect(QRect(), 0, m_text).size();
+        m_textArea.setSize(size + QSize(2 * textPadding, 2 * textPadding));
+    }
     return m_textArea;
 }
 
@@ -102,7 +110,7 @@ QWidget* TextTool::widget()
     closeEditor();
     m_widget = new TextWidget();
     m_widget->setTextColor(m_color);
-    m_font.setPointSize(m_size + BASE_POINT_SIZE);
+    m_font.setPointSize(m_size + basePointSize);
     m_widget->setFont(m_font);
     m_widget->setAlignment(m_alignment);
     m_widget->setText(m_text);
@@ -205,20 +213,14 @@ void TextTool::process(QPainter& painter, const QPixmap& pixmap)
     if (m_text.isEmpty()) {
         return;
     }
-    const int val = 5;
     QFont orig_font = painter.font();
     QPen orig_pen = painter.pen();
-    QFontMetrics fm(m_font);
-    QSize fontsize(fm.boundingRect(QRect(), 0, m_text).size());
-    fontsize.setWidth(fontsize.width() + val * 2);
-    fontsize.setHeight(fontsize.height() + val * 2);
-    m_textArea.setSize(fontsize);
-    // draw text
     painter.setFont(m_font);
     painter.setPen(m_color);
     if (!editMode()) {
-        painter.drawText(
-          m_textArea + QMargins(-val, -val, val, val), m_alignment, m_text);
+        painter.drawText(boundingRect().translated(textPadding, textPadding),
+                         m_alignment,
+                         m_text);
     }
     painter.setFont(orig_font);
     painter.setPen(orig_pen);
@@ -276,7 +278,13 @@ void TextTool::onColorChanged(const QColor& color)
 void TextTool::onSizeChanged(int size)
 {
     m_size = size;
-    m_font.setPointSize(m_size + BASE_POINT_SIZE);
+    m_font.setPointSize(m_size + basePointSize);
+    refreshFont();
+}
+
+void TextTool::refreshFont()
+{
+    m_textArea.setSize({ 0, 0 });
     if (m_widget != nullptr) {
         m_widget->setFont(m_font);
     }
@@ -285,49 +293,40 @@ void TextTool::onSizeChanged(int size)
 void TextTool::updateText(const QString& newText)
 {
     m_text = newText;
+    m_textArea.setSize({ 0, 0 });
 }
 
 void TextTool::updateFamily(const QString& text)
 {
     m_font.setFamily(text);
     if (m_textOld.isEmpty()) {
-        ConfigHandler().setFontFamily(m_font.family());
+        ConfigHandler::getInstance()->setFontFamily(m_font.family());
     }
-    if (m_widget != nullptr) {
-        m_widget->setFont(m_font);
-    }
+    refreshFont();
 }
 
 void TextTool::updateFontUnderline(const bool underlined)
 {
     m_font.setUnderline(underlined);
-    if (m_widget != nullptr) {
-        m_widget->setFont(m_font);
-    }
+    refreshFont();
 }
 
 void TextTool::updateFontStrikeOut(const bool strikeout)
 {
     m_font.setStrikeOut(strikeout);
-    if (m_widget != nullptr) {
-        m_widget->setFont(m_font);
-    }
+    refreshFont();
 }
 
 void TextTool::updateFontWeight(const QFont::Weight weight)
 {
     m_font.setWeight(weight);
-    if (m_widget != nullptr) {
-        m_widget->setFont(m_font);
-    }
+    refreshFont();
 }
 
 void TextTool::updateFontItalic(const bool italic)
 {
     m_font.setItalic(italic);
-    if (m_widget != nullptr) {
-        m_widget->setFont(m_font);
-    }
+    refreshFont();
 }
 
 void TextTool::move(const QPoint& pos)
@@ -359,5 +358,5 @@ void TextTool::setEditMode(bool editMode)
 
 bool TextTool::isChanged()
 {
-    return QString::compare(m_text, m_textOld, Qt::CaseInsensitive) != 0;
+    return m_text != m_textOld;
 }

@@ -3,69 +3,86 @@
 
 #pragma once
 
-#include "QtColorWidgets/color_wheel.hpp"
-#include <QSpinBox>
+#include <QPointer>
 #include <QWidget>
 
-class QVBoxLayout;
-class QPushButton;
+class CaptureTool;
 class QLabel;
 class QLineEdit;
-class ColorGrabWidget;
-class QColorPickingEventFilter;
+class QPushButton;
 class QSlider;
-class QCheckBox;
+class QSpinBox;
+class QVBoxLayout;
+class SwatchButton;
+namespace color_widgets {
+class Color2DSlider;
+class HueSlider;
+}
 
 constexpr int maxToolSize = 50;
-constexpr int minSliderWidth = 100;
 
+// A non-modal child of the capture surface. Only the controls needed by
+// the current tool are visible, and opening it does not grab the mouse.
 class SidePanelWidget : public QWidget
 {
     Q_OBJECT
-
-    friend class QColorPickingEventFilter;
-
 public:
-    explicit SidePanelWidget(QPixmap* p, QWidget* parent = nullptr);
+    explicit SidePanelWidget(QPixmap* screenshot, QWidget* parent);
+    void showForButton(const QRect& anchor,
+                       CaptureTool* tool,
+                       bool expanded,
+                       int layer,
+                       int layerCount,
+                       bool preferBelow);
+    bool expanded() const;
 
 signals:
     void colorChanged(const QColor& color);
     void toolSizeChanged(int size);
-    void togglePanel();
-    void showPanel();
-    void hidePanel();
     void displayGridChanged(bool display);
     void gridSizeChanged(int size);
+    void moveLayer(int offset);
+    void deleteLayer();
 
 public slots:
-    void onToolSizeChanged(int tool);
+    void onToolSizeChanged(int size);
     void onColorChanged(const QColor& color);
     void startColorGrab();
 
-private slots:
-    void onColorGrabFinished();
-    void onColorGrabAborted();
-    void onTemporaryColorUpdated(const QColor& color);
-
 private:
-    void finalizeGrab();
-    void updateColorNoWheel(const QColor& color);
-
-    bool eventFilter(QObject* obj, QEvent* event) override;
+    void positionPopup();
+    void setExpanded(bool expanded);
+    void toggleCustomColor();
+    void createPalette();
+    void createCustomColor();
+    void syncCustomColor();
+    void createGridOptions();
+    void updateSwatches();
+    void updatePreview();
     void hideEvent(QHideEvent* event) override;
 
+    QPixmap* m_screenshot;
     QVBoxLayout* m_layout;
-    QPushButton* m_colorGrabButton;
-    ColorGrabWidget* m_colorGrabber{};
-    color_widgets::ColorWheel* m_colorWheel;
-    QLabel* m_colorLabel;
-    QLineEdit* m_colorHex;
-    QPixmap* m_pixmap;
+    QRect m_anchor;
+    bool m_preferBelow = false;
+    int m_sizeOffset = 0;
     QColor m_color;
-    QColor m_revertColor;
-    QSpinBox* m_toolSizeSpin;
-    QSlider* m_toolSizeSlider;
-    int m_toolSize{};
-    QCheckBox* m_gridCheck{ nullptr };
-    QSpinBox* m_gridSizeSpin{ nullptr };
+    QLabel* m_label;
+    QSlider* m_slider;
+    QSpinBox* m_number;
+    SwatchButton* m_swatch;
+    QWidget* m_mosaic;
+    QWidget* m_palette = nullptr;
+    QWidget* m_custom = nullptr;
+    QLineEdit* m_hex = nullptr;
+    color_widgets::Color2DSlider* m_sv = nullptr;
+    color_widgets::HueSlider* m_hue = nullptr;
+    QSpinBox* m_channels[3]{};
+    QWidget* m_grid = nullptr;
+    QList<SwatchButton*> m_chips;
+    QPointer<CaptureTool> m_tool;
+    QPointer<QWidget> m_extra;
+    QWidget* m_layers;
+    QPushButton* m_forward;
+    QPushButton* m_backward;
 };
