@@ -15,7 +15,7 @@ QString ScrollCaptureTool::name() const
 
 QString ScrollCaptureTool::description() const
 {
-    return tr("Scroll down automatically and capture the selected area");
+    return tr("Scroll down automatically. Use the wheel to take over.");
 }
 
 CaptureTool* ScrollCaptureTool::copy(QObject* parent)

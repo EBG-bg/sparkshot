@@ -3339,15 +3339,55 @@ You may need to escape the &apos;#&apos; sign as in &apos;\#FFF&apos;</source>
         <translation>長截圖</translation>
     </message>
     <message>
-        <source>Scroll down automatically and capture the selected area</source>
-        <translation>自動向下捲動，擷取選取範圍內的內容</translation>
+        <source>Scroll down automatically. Use the wheel to take over.</source>
+        <translation>自動向下捲動，隨時可用滾輪接手</translation>
     </message>
 </context>
 <context>
     <name>ScrollCaptureSession</name>
     <message>
-        <source>Auto-scrolling</source>
-        <translation>正在自動捲動</translation>
+        <source>Auto-scrolling down</source>
+        <translation>正在自動向下捲動</translation>
+    </message>
+    <message>
+        <source>Auto-scrolling up</source>
+        <translation>正在自動向上捲動</translation>
+    </message>
+    <message>
+        <source>Scroll manually</source>
+        <translation>手動捲動</translation>
+    </message>
+    <message>
+        <source>Auto-scroll down</source>
+        <translation>自動向下</translation>
+    </message>
+    <message>
+        <source>Auto-scroll up</source>
+        <translation>自動向上</translation>
+    </message>
+    <message>
+        <source>Scroll up or down</source>
+        <translation>可手動上下捲動</translation>
+    </message>
+    <message>
+        <source>Try scrolling manually</source>
+        <translation>請手動上下捲動</translation>
+    </message>
+    <message>
+        <source>Scroll manually or try scrolling up</source>
+        <translation>可手動捲動或自動向上</translation>
+    </message>
+    <message>
+        <source>Scroll back a little to reconnect</source>
+        <translation>往回捲一點，找回銜接處</translation>
+    </message>
+    <message>
+        <source>Reconnected. Keep scrolling.</source>
+        <translation>已接上，可繼續捲動</translation>
+    </message>
+    <message>
+        <source>Move away from the popup to continue</source>
+        <translation>請移開浮動提示再繼續</translation>
     </message>
     <message>
         <source>Finish</source>
@@ -3372,22 +3412,6 @@ You may need to escape the &apos;#&apos; sign as in &apos;\#FFF&apos;</source>
     <message>
         <source>The window changed or was covered.</source>
         <translation>視窗已變更或遭遮擋。</translation>
-    </message>
-    <message>
-        <source>Could not scroll this window.</source>
-        <translation>此視窗無法自動捲動。</translation>
-    </message>
-    <message>
-        <source>No scrolling detected. Select scrollable content.</source>
-        <translation>未偵測到捲動，請框選可捲動的內容。</translation>
-    </message>
-    <message>
-        <source>The page kept changing. Try a smaller area.</source>
-        <translation>畫面持續變化，請縮小選取範圍再試。</translation>
-    </message>
-    <message>
-        <source>Could not align the next image.</source>
-        <translation>下一張畫面無法對齊。</translation>
     </message>
     <message>
         <source>Capture limit reached.</source>

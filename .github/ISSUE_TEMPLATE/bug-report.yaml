@@ -5,7 +5,7 @@ body:
     id: version
     attributes:
       label: 使用环境
-      placeholder: 例如 SparkShot 1.0.1 便携版，Windows 11，双屏，缩放 125%
+      placeholder: 例如 SparkShot 1.0.2 便携版，Windows 11，双屏，缩放 125%
     validations:
       required: true
   - type: textarea

@@ -4,7 +4,7 @@
 
 SparkShot 是一款基于 [Flameshot](https://github.com/flameshot-org/flameshot) 独立维护的 Windows 截图工具。
 
-**Windows x64 · v1.0.1**　[下载安装包](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.1/SparkShot-1.0.1-win64.msi) · [下载便携版](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.1/sparkshot-1.0.1-win64.zip) · [发布说明和校验值](https://github.com/EBG-bg/sparkshot/releases/tag/v1.0.1)
+**Windows x64 · v1.0.2**　[下载安装包](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.2/SparkShot-1.0.2-win64.msi) · [下载便携版](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.2/sparkshot-1.0.2-win64.zip) · [发布说明和校验值](https://github.com/EBG-bg/sparkshot/releases/tag/v1.0.2)
 
 安装后从开始菜单打开 SparkShot。便携版请先完整解压，再运行 `bin` 里的 `sparkshot.exe`。首次启动默认开启开机自启。要换快捷键、改语言或关闭自启，请看[配置文件在哪](#配置文件在哪)。
 
@@ -21,15 +21,16 @@ SparkShot 是一款基于 [Flameshot](https://github.com/flameshot-org/flameshot
 3. 选中马赛克后拖出遮盖范围。用滚轮、滑块或数字键调节强度，数值越大，方块越大。
 4. 双击选区或点 **复制**。需要保留在桌面上时，点图钉。要退出常驻程序，右键单击托盘图标，选择 **退出**。
 
-### 自动截长图
+### 截长图
 
-适合截取网页正文、聊天记录等能向下滚动的内容。**长截图仅支持单个屏幕**。选区跨屏时，按钮会变灰，把整个选区移回一块屏幕即可恢复。
+**按 Ctrl+Alt+A，框住聊天记录或网页正文，点图钉左侧的「长截图」。** 程序会自动向下滚动，滚到末尾就直接进入长图编辑。只框一个滚动区域，把选区中心放在正文里，尽量避开侧栏、固定菜单、滚动条和输入框。
 
-1. 先把页面滚到想开始的位置。按 **Ctrl+Alt+A**，在同一块屏幕上框住要截的正文，让选区中心落在正文里。一次只框一个滚动区域，尽量避开侧栏、滚动条、固定菜单、视频和动画。
-2. 单击工具条上图钉左侧的 **长截图**。页面会自动向下滚动，到底后打开长图。想提前停在当前位置，点 **完成**。点 **取消** 或按 **Esc** 可回到原选区。
-3. 在长图窗口用滚轮上下查看，照常画图、写字和打码。按住 **Ctrl** 滚动可调工具粗细。点底部的 **复制** 或 **保存**，得到整张原分辨率长图。
+- **从最新消息往上截**　聊天已停在底部，自动向下滚不动时，点 **自动向上** 即可补截历史消息。也可以把指针移进选区，直接向上滚动。截好的消息仍按从旧到新的顺序排列。
+- **随时接手**　自动滚动时，在选区内用滚轮接手，或点浮窗的 **手动滚动**。浮窗会按刚才的滚动方向显示 **自动向上** 或 **自动向下**，点一下就能继续自动滚动。
+- **滚得太快没接上**　看到「往回滚一点」时，反向滚几行，直到画面和已截部分有重叠。提示「已接上」后再继续。已拼好的部分会保留。
+- **结束截图**　点 **完成**，在长图窗口用滚轮查看整张图。照常画图、写字和打码，按住 **Ctrl** 滚动可调工具粗细。点 **复制** 或 **保存** 得到整张原分辨率长图。截图过程中点 **取消** 或按 **Esc** 可回到原选区。
 
-请先截长图，再做标注。已经画过或打过码时，先撤销这些标注才能开始。遇到页面无法自动滚动时，可重新框选正文区域。若中途无法继续拼接，点 **完成** 仍能保留已拼好的部分。
+长截图仅支持单个屏幕。选区跨屏时，按钮会变灰，把整个选区移回一块屏幕即可恢复。请先截长图再做标注。已有标注时，先撤销这些标注才能开始。
 
 ### 把两块屏幕上的内容截成一张图
 
@@ -148,7 +149,7 @@ SparkShot 是一款基于 [Flameshot](https://github.com/flameshot-org/flameshot
 
 ## 从源码构建
 
-推荐使用 [包含依赖的源码包](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.1/sparkshot-1.0.1-source.zip)。从 Git 仓库直接构建时，CMake 会联网获取三个固定版本的依赖。准备 Qt 6.9.3（MSVC 64 位，含 SVG、图像格式插件和翻译工具）、CMake 3.22 或更高版本及 Visual Studio C++ 构建工具。将 `QTDIR` 指向所用 Qt 的安装目录。
+推荐使用 [包含依赖的源码包](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.2/sparkshot-1.0.2-source.zip)。从 Git 仓库直接构建时，CMake 会联网获取三个固定版本的依赖。准备 Qt 6.9.3（MSVC 64 位，含 SVG、图像格式插件和翻译工具）、CMake 3.22 或更高版本及 Visual Studio C++ 构建工具。将 `QTDIR` 指向所用 Qt 的安装目录。
 
 ```powershell
 cmake -S . -B build -A x64 "-DCMAKE_PREFIX_PATH=$env:QTDIR" -DCMAKE_BUILD_TYPE=Release -DUSE_PORTABLE_CONFIG=ON
@@ -165,6 +166,7 @@ SparkShot 代码遵循 [GPL-3.0-or-later](LICENSE)。程序保留 Flameshot 的�
 - 感谢 [Alejandro Sirgo Rica](https://github.com/lupoDharkael) 和 Flameshot 的所有作者、贡献者。
 - 早期支持者：[lupoDharkael](https://github.com/lupoDharkael)、[Cosmo](https://github.com/philpem)、[XerTheSquirrel](https://github.com/XerTheSquirrel)、[Sugus GNU/Linux 社区](https://github.com/SUGUS-GNULinux) 和 ismatori。
 - 支持 Flameshot 发展的赞助方：[Namecheap](https://www.namecheap.com/)、[JetBrains](https://www.jetbrains.com/)、[SignPath](https://signpath.io/) 和 [addy.io](https://addy.io/)。
+- 长截图交互参考[腾讯 ISUX 的 QQ 截图设计](https://developer.cloud.tencent.com/article/1465845)，滚动和拼接思路参考 [ShareX](https://github.com/ShareX/ShareX)、[eSearch](https://github.com/xushengfeng/eSearch)、[LumaShot](https://github.com/jimmgreen/LumaShot) 和 [EditHere](https://github.com/Inginnng/EditHere)。
 - 部分框选交互参考 Christian Kaiser 的 [Lightscreen](https://github.com/ckaiser/Lightscreen) 和 Luca Gugelmann 的 KSnapshot。感谢 Mattia Basaglia、Felix Barz、KDAB、Qt 社区和图标作者。完整出处见 [第三方许可和鸣谢](THIRD_PARTY.md)。
 
 欢迎通过 Issue 反馈问题，也欢迎提交让日常截图更简单的 PR。

@@ -15,18 +15,30 @@ public:
         Added,
         Unchanged,
         NoMatch,
-        Limit
+        Limit,
+        Reversed
     };
 
-    // Only Added changes the confirmed image.
+    // Added extends either end. Reversed moves within the captured range.
+    // A failed match changes neither the image nor the tracked position.
     Result append(const QImage& frame);
+    int position() const { return m_position; }
     QSize size() const;
     QImage image() const;
     QImage preview(const QSize& bounds) const;
+    QImage viewportPreview(const QSize& bounds) const;
 
 private:
+    int locateInside(const QImage& frame) const;
+    QImage render(const QSize& bounds, int visibleHeight) const;
+
+    QImage m_top;
+    QImage m_bottom;
+    QImage m_current;
     QList<QImage> m_strips;
-    QImage m_last;
-    int m_skip = 0;
+    QList<QRect> m_sidebars;
+    int m_topRows = 0;
+    int m_bottomSkip = 0;
+    int m_position = 0;
     int m_height = 0;
 };
