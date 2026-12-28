@@ -31,6 +31,7 @@ target_sources(
 
 if (WIN32)
     target_sources(flameshot PRIVATE capturescreens.cpp capturescreens.h
+            scrollcaptureeditor.cpp scrollcapturesession.cpp scrollcapturesession.h
             windowregions.cpp windowregions.h)
     target_link_libraries(flameshot dwmapi)
 endif()

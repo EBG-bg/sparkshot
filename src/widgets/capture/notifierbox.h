@@ -13,7 +13,7 @@ public:
     explicit NotifierBox(QWidget* parent = nullptr);
 
 public slots:
-    void showMessage(const QString& msg);
+    void showMessage(const QString& msg, const QRect& screen = {});
 
 private:
     QTimer m_timer;

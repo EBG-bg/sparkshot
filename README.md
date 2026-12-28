@@ -4,7 +4,7 @@
 
 SparkShot 是一款基于 [Flameshot](https://github.com/flameshot-org/flameshot) 独立维护的 Windows 截图工具。
 
-**Windows x64 · v1.0.0**　[下载安装包](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.0/SparkShot-1.0.0-win64.msi) · [下载便携版](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.0/sparkshot-1.0.0-win64.zip) · [发布说明和校验值](https://github.com/EBG-bg/sparkshot/releases/tag/v1.0.0)
+**Windows x64 · v1.0.1**　[下载安装包](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.1/SparkShot-1.0.1-win64.msi) · [下载便携版](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.1/sparkshot-1.0.1-win64.zip) · [发布说明和校验值](https://github.com/EBG-bg/sparkshot/releases/tag/v1.0.1)
 
 安装后从开始菜单打开 SparkShot。便携版请先完整解压，再运行 `bin` 里的 `sparkshot.exe`。首次启动默认开启开机自启。要换快捷键、改语言或关闭自启，请看[配置文件在哪](#配置文件在哪)。
 
@@ -20,6 +20,16 @@ SparkShot 是一款基于 [Flameshot](https://github.com/flameshot-org/flameshot
 2. 在工具条上悬停可看名称和快捷键。单击画笔、箭头或文字就能开始标注。单击色块或右键点工具可展开色板，支持取色、输入色值和调整文字样式。
 3. 选中马赛克后拖出遮盖范围。用滚轮、滑块或数字键调节强度，数值越大，方块越大。
 4. 双击选区或点 **复制**。需要保留在桌面上时，点图钉。要退出常驻程序，右键单击托盘图标，选择 **退出**。
+
+### 自动截长图
+
+适合截取网页正文、聊天记录等能向下滚动的内容。**长截图仅支持单个屏幕**。选区跨屏时，按钮会变灰，把整个选区移回一块屏幕即可恢复。
+
+1. 先把页面滚到想开始的位置。按 **Ctrl+Alt+A**，在同一块屏幕上框住要截的正文，让选区中心落在正文里。一次只框一个滚动区域，尽量避开侧栏、滚动条、固定菜单、视频和动画。
+2. 单击工具条上图钉左侧的 **长截图**。页面会自动向下滚动，到底后打开长图。想提前停在当前位置，点 **完成**。点 **取消** 或按 **Esc** 可回到原选区。
+3. 在长图窗口用滚轮上下查看，照常画图、写字和打码。按住 **Ctrl** 滚动可调工具粗细。点底部的 **复制** 或 **保存**，得到整张原分辨率长图。
+
+请先截长图，再做标注。已经画过或打过码时，先撤销这些标注才能开始。遇到页面无法自动滚动时，可重新框选正文区域。若中途无法继续拼接，点 **完成** 仍能保留已拼好的部分。
 
 ### 把两块屏幕上的内容截成一张图
 
@@ -138,7 +148,7 @@ SparkShot 是一款基于 [Flameshot](https://github.com/flameshot-org/flameshot
 
 ## 从源码构建
 
-推荐使用 [包含依赖的源码包](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.0/sparkshot-1.0.0-source.zip)。从 Git 仓库直接构建时，CMake 会联网获取三个固定版本的依赖。准备 Qt 6.9.3（MSVC 64 位，含 SVG、图像格式插件和翻译工具）、CMake 3.22 或更高版本及 Visual Studio C++ 构建工具。将 `QTDIR` 指向所用 Qt 的安装目录。
+推荐使用 [包含依赖的源码包](https://github.com/EBG-bg/sparkshot/releases/download/v1.0.1/sparkshot-1.0.1-source.zip)。从 Git 仓库直接构建时，CMake 会联网获取三个固定版本的依赖。准备 Qt 6.9.3（MSVC 64 位，含 SVG、图像格式插件和翻译工具）、CMake 3.22 或更高版本及 Visual Studio C++ 构建工具。将 `QTDIR` 指向所用 Qt 的安装目录。
 
 ```powershell
 cmake -S . -B build -A x64 "-DCMAKE_PREFIX_PATH=$env:QTDIR" -DCMAKE_BUILD_TYPE=Release -DUSE_PORTABLE_CONFIG=ON

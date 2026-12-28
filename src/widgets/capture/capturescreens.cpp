@@ -122,7 +122,8 @@ QScreen* CaptureScreens::freeze(QWidget* view, int requested, QPixmap& image)
     for (int i = 0; i < screens.size(); ++i) {
         const auto pixels = bounds.at(i).translated(-origin());
         const auto local = toLogical(pixels);
-        m_screens.append({ pixels, local, screens.at(i)->devicePixelRatio() });
+        m_screens.append(
+          { pixels, local, screens.at(i)->devicePixelRatio(), screens.at(i) });
         m_exactRegions.insert(local, pixels);
     }
     // A changed desktop invalidates both the pixels and the hit targets.
@@ -198,6 +199,18 @@ QRect CaptureScreens::screenFor(const QRect& selection,
         }
     }
     return best;
+}
+
+QScreen* CaptureScreens::singleScreen(const QRect& pixels) const
+{
+    // Test the actual export rectangle. At fractional display scales a
+    // logical edge can represent pixels on both sides of a monitor seam.
+    for (const auto& screen : m_screens) {
+        if (screen.pixels.contains(pixels)) {
+            return screen.display;
+        }
+    }
+    return nullptr;
 }
 
 QRect CaptureScreens::toLogical(const QRect& pixels) const

@@ -5,6 +5,7 @@
 
 #include <QHash>
 #include <QList>
+#include <QPointer>
 #include <QRect>
 
 class QPixmap;
@@ -22,6 +23,7 @@ public:
     QPoint cursor() const;
     QRect screenAt(const QPoint& point) const;
     QRect screenFor(const QRect& selection, const QPoint& pointer) const;
+    QScreen* singleScreen(const QRect& pixels) const;
     QRect toLogical(const QRect& pixels) const;
     QRect toPixels(const QRect& logical) const;
     void prepareExport(QPixmap& image, QRect pixels, bool edited) const;
@@ -33,6 +35,7 @@ private:
         QRect pixels;
         QRect local;
         qreal scale;
+        QPointer<QScreen> display;
     };
     QRect m_desktop;
     QList<Screen> m_screens;

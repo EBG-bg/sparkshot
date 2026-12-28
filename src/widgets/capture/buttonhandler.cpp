@@ -7,6 +7,7 @@
 #include "utils/globalvalues.h"
 
 #include <QPainter>
+#include <utility>
 
 namespace {
 constexpr int padding = 6;
@@ -28,6 +29,7 @@ int section(CaptureTool::Type type)
         case T::TYPE_UNDO:
         case T::TYPE_REDO:
             return 3;
+        case T::TYPE_SCROLL_CAPTURE:
         case T::TYPE_PIN:
         case T::TYPE_SAVE:
         case T::TYPE_OPEN_APP:
@@ -61,6 +63,21 @@ void ButtonHandler::setButtons(const QVector<CaptureToolButton*>& buttons)
     m_availableWidth = 0;
 }
 
+void ButtonHandler::dockInEditor(QWidget* editor)
+{
+    setParent(editor);
+    m_buttons.removeIf([](CaptureToolButton* button) {
+        if (!button->requiresDesktop()) {
+            return false;
+        }
+        button->hide();
+        return true;
+    });
+    m_availableWidth = 0;
+    m_buttonsAreInside = false;
+    show();
+}
+
 void ButtonHandler::layoutButtons(int availableWidth)
 {
     if (availableWidth == m_availableWidth) {
@@ -71,15 +88,21 @@ void ButtonHandler::layoutButtons(int availableWidth)
     const int side = GlobalValues::buttonBaseSize();
     int limit = qMax(side, availableWidth - 2 * padding);
     int total = 0;
+    QList<int> groupEnds;
     for (int i = 0; i < m_buttons.size(); ++i) {
         if (i && section(m_buttons[i - 1]->tool()->type()) !=
                    section(m_buttons[i]->tool()->type())) {
+            groupEnds.append(total);
             total += groupGap;
         }
         total += m_buttons[i]->width();
     }
     if (total > limit && total <= 2 * limit) {
-        limit = qMin(limit, (total + side) / 2);
+        // Balance on real section boundaries. A half-width cutoff can push
+        // the save/copy section onto a third row despite sufficient space.
+        for (const int end : std::as_const(groupEnds)) {
+            limit = qMin(limit, qMax(end, total - end - groupGap));
+        }
     }
 
     // Keep related controls together when a narrow screen needs two rows.

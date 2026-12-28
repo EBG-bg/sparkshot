@@ -42,6 +42,7 @@ IF (WIN32)
   target_sources(
     flameshot
     PRIVATE winlnkfileparse.cpp windowscapture.cpp windowscapture.h
+            scrollstitcher.cpp scrollstitcher.h
   )
   target_link_libraries(flameshot gdi32 user32)
 ENDIF()

@@ -25,21 +25,42 @@ CaptureToolButton::CaptureToolButton(CaptureTool::Type type, QWidget* parent)
     const int label =
       isPrimary() ? fontMetrics().horizontalAdvance(name) + 14 : 0;
     setFixedSize(side + label, side);
+    setAccessibleName(name);
+    updateToolTip();
+    connect(this, &QPushButton::clicked, this, [this] {
+        emit pressedButtonLeftClick(this);
+    });
+}
 
-    QString tooltip = QStringLiteral("<b>%1</b>").arg(name.toHtmlEscaped());
-    if (!m_shortcut.isEmpty()) {
+void CaptureToolButton::changeEvent(QEvent* event)
+{
+    QPushButton::changeEvent(event);
+    if (event->type() == QEvent::EnabledChange &&
+        m_tool->type() == CaptureTool::TYPE_SCROLL_CAPTURE) {
+        updateToolTip();
+    }
+}
+
+void CaptureToolButton::updateToolTip()
+{
+    auto description = m_tool->description();
+    QString tooltip =
+      QStringLiteral("<b>%1</b>").arg(accessibleName().toHtmlEscaped());
+    if (isEnabled() && !m_shortcut.isEmpty()) {
         tooltip +=
           QStringLiteral("&nbsp;&nbsp;%1").arg(m_shortcut.toHtmlEscaped());
     }
     if (hasOptions()) {
         tooltip += QStringLiteral("<br>%1").arg(tr("Right-click for options"));
+    } else if (m_tool->type() == CaptureTool::TYPE_SCROLL_CAPTURE) {
+        if (!isEnabled()) {
+            description =
+              tr("Scrolling capture is limited to a single screen.");
+        }
+        tooltip += QStringLiteral("<br>%1").arg(description.toHtmlEscaped());
     }
     setToolTip(tooltip);
-    setAccessibleName(name);
-    setAccessibleDescription(m_tool->description());
-    connect(this, &QPushButton::clicked, this, [this] {
-        emit pressedButtonLeftClick(this);
-    });
+    setAccessibleDescription(description);
 }
 
 bool CaptureToolButton::isPrimary() const
@@ -53,6 +74,14 @@ bool CaptureToolButton::hasOptions() const
     return m_tool->isSelectable() &&
            m_tool->type() != CaptureTool::TYPE_MOVESELECTION &&
            m_tool->type() != CaptureTool::TYPE_INVERT;
+}
+
+bool CaptureToolButton::requiresDesktop() const
+{
+    const auto type = m_tool->type();
+    return type == CaptureTool::TYPE_MOVESELECTION ||
+           type == CaptureTool::TYPE_SCROLL_CAPTURE ||
+           type == CaptureTool::TYPE_PIN;
 }
 
 void CaptureToolButton::setActive(bool active, const QColor& contrast)
@@ -169,22 +198,36 @@ void CaptureToolButton::leaveEvent(QEvent* event)
 const QList<CaptureTool::Type>& CaptureToolButton::getIterableButtonTypes()
 {
     using T = CaptureTool;
-    static const QList<T::Type> types{
-        T::TYPE_PENCIL,        T::TYPE_DRAWER,    T::TYPE_ARROW,
-        T::TYPE_SELECTION,     T::TYPE_RECTANGLE, T::TYPE_CIRCLE,
-        T::TYPE_MARKER,        T::TYPE_TEXT,      T::TYPE_CIRCLECOUNT,
-        T::TYPE_PIXELATE,      T::TYPE_INVERT,    T::TYPE_MOVESELECTION,
-        T::TYPE_UNDO,          T::TYPE_REDO,      T::TYPE_SIZEINCREASE,
-        T::TYPE_SIZEDECREASE,
+    static const QList<T::Type> types{ T::TYPE_PENCIL,
+                                       T::TYPE_DRAWER,
+                                       T::TYPE_ARROW,
+                                       T::TYPE_SELECTION,
+                                       T::TYPE_RECTANGLE,
+                                       T::TYPE_CIRCLE,
+                                       T::TYPE_MARKER,
+                                       T::TYPE_TEXT,
+                                       T::TYPE_CIRCLECOUNT,
+                                       T::TYPE_PIXELATE,
+                                       T::TYPE_INVERT,
+                                       T::TYPE_MOVESELECTION,
+                                       T::TYPE_UNDO,
+                                       T::TYPE_REDO,
+                                       T::TYPE_SIZEINCREASE,
+                                       T::TYPE_SIZEDECREASE,
 #ifdef ENABLE_IMGUR
-        T::TYPE_IMAGEUPLOADER,
+                                       T::TYPE_IMAGEUPLOADER,
 #endif
 #if !defined(Q_OS_MACOS)
-        T::TYPE_OPEN_APP,
+                                       T::TYPE_OPEN_APP,
 #endif
-        T::TYPE_PIN,           T::TYPE_SAVE,      T::TYPE_EXIT,
-        T::TYPE_COPY,          T::TYPE_ACCEPT
-    };
+#ifdef Q_OS_WIN
+                                       T::TYPE_SCROLL_CAPTURE,
+#endif
+                                       T::TYPE_PIN,
+                                       T::TYPE_SAVE,
+                                       T::TYPE_EXIT,
+                                       T::TYPE_COPY,
+                                       T::TYPE_ACCEPT };
     return types;
 }
 

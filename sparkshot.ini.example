@@ -35,6 +35,9 @@ TYPE_INVERT=I
 ; 序号默认没有快捷键。想用 N，可去掉下一行开头的分号。
 ;TYPE_CIRCLECOUNT=N
 
+; 在单个屏幕上框选正文，点“长截图”自动向下滚动。想用 L 开始，可去掉下一行开头的分号。
+;TYPE_SCROLL_CAPTURE=L
+
 ; 移动选区工具、完成文字输入、删除选中的标注
 TYPE_MOVESELECTION=Ctrl+M
 TYPE_COMMIT_CURRENT_TOOL=Ctrl+Return

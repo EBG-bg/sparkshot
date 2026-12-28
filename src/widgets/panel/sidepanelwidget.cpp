@@ -156,6 +156,7 @@ private:
 SidePanelWidget::SidePanelWidget(QPixmap* screenshot, QWidget* parent)
   : QWidget(parent)
   , m_screenshot(screenshot)
+  , m_canvas(parent)
   , m_layout(new QVBoxLayout(this))
 {
     setObjectName(QStringLiteral("sparkshotToolSettings"));
@@ -605,7 +606,7 @@ void SidePanelWidget::startColorGrab()
 {
     const bool reopen = isVisible();
     hide();
-    auto* grabber = new ColorGrabWidget(m_screenshot, this);
+    auto* grabber = new ColorGrabWidget(m_screenshot, m_canvas);
     const auto restore = [this, reopen] {
         if (reopen) {
             show();

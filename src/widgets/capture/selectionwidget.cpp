@@ -69,6 +69,9 @@ SelectionWidget::SideType SelectionWidget::getMouseSide(
     if (!isVisible()) {
         return NO_SIDE;
     }
+    if (m_locked) {
+        return CENTER;
+    }
     const auto& localPos = mousePos;
     if (m_TLArea.contains(localPos)) {
         return TOPLEFT_SIDE;
@@ -178,6 +181,17 @@ bool SelectionWidget::eventFilter(QObject* obj, QEvent* event)
         }
     }
     return false;
+}
+
+void SelectionWidget::lockToCanvas()
+{
+    m_locked = true;
+    m_selectionRect = parentWidget()->rect();
+    m_keySettleTimer.stop();
+    parentWidget()->removeEventFilter(this);
+    // Leave navigation keys to the scroll area.
+    setEnabled(false);
+    setCursor(Qt::ArrowCursor);
 }
 
 void SelectionWidget::setWindowRegions(const QList<QRect>& regions,
@@ -481,6 +495,9 @@ QRect SelectionWidget::captureBounds() const
 
 void SelectionWidget::paintEvent(QPaintEvent*)
 {
+    if (m_locked) {
+        return;
+    }
     QPainter p(this);
     if (!p.isActive()) {
         return;
@@ -511,6 +528,11 @@ void SelectionWidget::showEvent(QShowEvent*)
 
 void SelectionWidget::hideEvent(QHideEvent*)
 {
+    // Temporarily hiding the entire overlay during scrolling must preserve
+    // the selection. Only an explicit selection reset clears its bounds.
+    if (!isHidden()) {
+        return;
+    }
     m_selectionRect = {};
     m_bounds = {};
     m_pressed = false;

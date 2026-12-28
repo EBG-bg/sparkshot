@@ -352,15 +352,18 @@ QVariant ButtonList::process(const QVariant& val)
 QVariant ButtonList::fallback()
 {
     BList buttons = {
-        CaptureTool::TYPE_PENCIL,        CaptureTool::TYPE_DRAWER,
-        CaptureTool::TYPE_ARROW,         CaptureTool::TYPE_SELECTION,
-        CaptureTool::TYPE_RECTANGLE,     CaptureTool::TYPE_CIRCLE,
-        CaptureTool::TYPE_MARKER,        CaptureTool::TYPE_TEXT,
-        CaptureTool::TYPE_CIRCLECOUNT,   CaptureTool::TYPE_PIXELATE,
-        CaptureTool::TYPE_MOVESELECTION, CaptureTool::TYPE_UNDO,
-        CaptureTool::TYPE_REDO,          CaptureTool::TYPE_PIN,
-        CaptureTool::TYPE_COPY,          CaptureTool::TYPE_SAVE,
-        CaptureTool::TYPE_EXIT,          CaptureTool::TYPE_ACCEPT,
+        CaptureTool::TYPE_PENCIL,         CaptureTool::TYPE_DRAWER,
+        CaptureTool::TYPE_ARROW,          CaptureTool::TYPE_SELECTION,
+        CaptureTool::TYPE_RECTANGLE,      CaptureTool::TYPE_CIRCLE,
+        CaptureTool::TYPE_MARKER,         CaptureTool::TYPE_TEXT,
+        CaptureTool::TYPE_CIRCLECOUNT,    CaptureTool::TYPE_PIXELATE,
+        CaptureTool::TYPE_MOVESELECTION,  CaptureTool::TYPE_UNDO,
+        CaptureTool::TYPE_REDO,           CaptureTool::TYPE_PIN,
+        CaptureTool::TYPE_COPY,           CaptureTool::TYPE_SAVE,
+        CaptureTool::TYPE_EXIT,           CaptureTool::TYPE_ACCEPT,
+#ifdef Q_OS_WIN
+        CaptureTool::TYPE_SCROLL_CAPTURE,
+#endif
     };
     sortButtons(buttons);
     return QVariant::fromValue(buttons);

@@ -38,6 +38,7 @@ class QResizeEvent;
 class QMouseEvent;
 class QScreen;
 class QShortcut;
+class ScrollCaptureSession;
 class QNetworkAccessManager;
 class QNetworkReply;
 class NotifierBox;
@@ -117,7 +118,14 @@ private:
 #ifdef Q_OS_WIN
     CaptureScreens m_screens;
     bool m_spanScreens = false;
+    CaptureToolButton* m_scrollButton = nullptr;
+    ScrollCaptureSession* m_scrollSession = nullptr;
+    void startScrollCapture();
+    void finishScrollCapture(const QImage& image, const QString& reason);
+    void stopScrollCapture();
 #endif
+    QRect m_scrollSource;
+    bool editingScroll() const { return m_scrollSource.isValid(); }
     QRect screenBounds(const QRect& area = {}) const;
     void positionToolbar();
     void updateWidgetOffset();

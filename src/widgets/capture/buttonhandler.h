@@ -17,6 +17,8 @@ public:
 
     void setButtons(const QVector<CaptureToolButton*>& buttons);
     void updatePosition(const QRect& selection, const QRect& screen = {});
+    void dockInEditor(QWidget* editor);
+    void layoutButtons(int availableWidth);
     bool buttonsAreInside() const { return m_buttonsAreInside; }
     bool contains(const QPoint& p) const { return geometry().contains(p); }
 
@@ -24,7 +26,6 @@ protected:
     void paintEvent(QPaintEvent*) override;
 
 private:
-    void layoutButtons(int availableWidth);
     QVector<CaptureToolButton*> m_buttons;
     QVector<QLine> m_dividers;
     bool m_buttonsAreInside = false;

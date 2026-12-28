@@ -28,6 +28,9 @@ add_widget_check(capturedelays_presets utils/capturedelays.cpp)
 run_offscreen(capturedelays_presets capture-delays 1
               "${CMAKE_CURRENT_SOURCE_DIR}/../sparkshot.ini.example")
 
+add_widget_check(scrollstitcher_pixels utils/scrollstitcher.cpp)
+run_offscreen(scrollstitcher_pixels scrollstitcher-pixels 1)
+
 add_widget_check(sizeindicator_repaint widgets/capture/sizeindicator.cpp)
 add_widget_check(canvasbackup_pixels widgets/capture/canvasbackup.cpp)
 foreach(scale IN ITEMS 1 1.25 1.5 1.75 2)
@@ -36,6 +39,9 @@ foreach(scale IN ITEMS 1 1.25 1.5 1.75 2)
 endforeach()
 
 if(WIN32)
+    # The offscreen platform does not discover Windows fonts on its own.
+    set_property(TEST scrollstitcher-pixels APPEND PROPERTY ENVIRONMENT
+                 "QT_QPA_FONTDIR=$ENV{SystemRoot}/Fonts")
     add_widget_check(windowscapture_pixels utils/windowscapture.cpp)
     target_link_libraries(windowscapture_pixels PRIVATE gdi32 user32)
     run_offscreen(windowscapture_pixels windowscapture-pixels 1)

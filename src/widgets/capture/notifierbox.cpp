@@ -9,22 +9,27 @@ NotifierBox::NotifierBox(QWidget* parent)
     setAttribute(Qt::WA_TransparentForMouseEvents);
     setAlignment(Qt::AlignCenter);
     setMinimumSize(46, 32);
-    move(16, 16);
+    setTextFormat(Qt::PlainText);
     m_timer.setSingleShot(true);
-    m_timer.setInterval(600);
     connect(&m_timer, &QTimer::timeout, this, &QWidget::hide);
 }
 
-void NotifierBox::showMessage(const QString& msg)
+void NotifierBox::showMessage(const QString& msg, const QRect& screen)
 {
     if (styleSheet().isEmpty()) {
         setStyleSheet(QStringLiteral(
           "background:rgba(22,31,44,218); color:white; font-weight:600;"
           "border-radius:6px; padding:4px 10px;"));
     }
+    setMaximumWidth(screen.isValid() ? screen.width() - 32 : QWIDGETSIZE_MAX);
+    setWordWrap(screen.isValid() &&
+                fontMetrics().horizontalAdvance(msg) + 24 > maximumWidth());
     setText(msg);
     adjustSize();
+    move(screen.isValid()
+           ? QPoint(screen.center().x() - width() / 2, screen.top() + 16)
+           : QPoint(16, 16));
     show();
     raise();
-    m_timer.start();
+    m_timer.start(screen.isValid() ? 4000 : 600);
 }

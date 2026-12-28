@@ -44,6 +44,7 @@ public:
     void setIdleCentralCursor(const QCursor& cursor);
 
     void setSelectionRect(const QRect& r);
+    void lockToCanvas();
     QRect selectionRect() const { return m_selectionRect; }
 
 protected:
@@ -106,6 +107,7 @@ private:
     SideType m_activeSide;
     QCursor m_idleCentralCursor;
     bool m_ignoreMouse;
+    bool m_locked = false;
     bool m_pressed = false;
     float m_aspectRatio;
 

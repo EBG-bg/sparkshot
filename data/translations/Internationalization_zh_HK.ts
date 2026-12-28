@@ -205,6 +205,14 @@
 <context>
     <name>CaptureWidget</name>
     <message>
+        <source>Undo your annotations before starting a scrolling capture.</source>
+        <translation>請先復原標註，再開始長截圖。</translation>
+    </message>
+    <message>
+        <source>Scrolling capture · %1 × %2 · SparkShot</source>
+        <translation>長截圖 · %1 × %2 · SparkShot</translation>
+    </message>
+    <message>
         <source>Unable to capture screen</source>
         <translation type="vanished">無法捕獲屏幕</translation>
     </message>
@@ -3361,6 +3369,91 @@ You may need to escape the &apos;#&apos; sign as in &apos;\#FFF&apos;</translati
         <location filename="../../build/_deps/qtcolorwidgets-src/src/QtColorWidgets/swatch.cpp" line="864"/>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
+    </message>
+</context>
+<context>
+    <name>ScrollCaptureTool</name>
+    <message>
+        <source>Scrolling capture</source>
+        <translation>長截圖</translation>
+    </message>
+    <message>
+        <source>Scroll down automatically and capture the selected area</source>
+        <translation>自動向下捲動，擷取選取範圍內的內容</translation>
+    </message>
+</context>
+<context>
+    <name>ScrollCaptureSession</name>
+    <message>
+        <source>Auto-scrolling</source>
+        <translation>正在自動捲動</translation>
+    </message>
+    <message>
+        <source>Finish</source>
+        <translation>完成</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Select an area at least 80 × 100 pixels in size.</source>
+        <translation>請框選至少 80 × 100 像素的區域。</translation>
+    </message>
+    <message>
+        <source>Select a scrollable window on one screen.</source>
+        <translation>請在同一個螢幕上框選一個可捲動的視窗。</translation>
+    </message>
+    <message>
+        <source>Leave room beside the selection for the preview.</source>
+        <translation>請在選取範圍旁留出預覽空間，再試一次。</translation>
+    </message>
+    <message>
+        <source>The window changed or was covered.</source>
+        <translation>視窗已變更或遭遮擋。</translation>
+    </message>
+    <message>
+        <source>Could not scroll this window.</source>
+        <translation>此視窗無法自動捲動。</translation>
+    </message>
+    <message>
+        <source>No scrolling detected. Select scrollable content.</source>
+        <translation>未偵測到捲動，請框選可捲動的內容。</translation>
+    </message>
+    <message>
+        <source>The page kept changing. Try a smaller area.</source>
+        <translation>畫面持續變化，請縮小選取範圍再試。</translation>
+    </message>
+    <message>
+        <source>Could not align the next image.</source>
+        <translation>下一張畫面無法對齊。</translation>
+    </message>
+    <message>
+        <source>Capture limit reached.</source>
+        <translation>已達長截圖上限。</translation>
+    </message>
+    <message>
+        <source>Could not capture the selection.</source>
+        <translation>無法擷取所選區域。</translation>
+    </message>
+    <message>
+        <source>Could not create the long screenshot.</source>
+        <translation>無法產生長截圖。</translation>
+    </message>
+    <message>
+        <source>Finish to keep the captured part.</source>
+        <translation>按完成保留已擷取部分</translation>
+    </message>
+</context>
+<context>
+    <name>CaptureToolButton</name>
+    <message>
+        <source>Scrolling capture is limited to a single screen.</source>
+        <translation>長截圖僅支援單一螢幕</translation>
+    </message>
+    <message>
+        <source>Right-click for options</source>
+        <translation>按右鍵查看選項</translation>
     </message>
 </context>
 </TS>

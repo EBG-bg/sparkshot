@@ -220,6 +220,7 @@ static QMap<QString, QSharedPointer<KeySequence>> recognizedShortcuts = {
     SHORTCUT("TYPE_DELETE_CURRENT_TOOL" ,   "Delete"                ),
 #if defined(Q_OS_WIN)
     SHORTCUT("TAKE_SCREENSHOT"          ,   "Ctrl+Alt+A"            ),
+    SHORTCUT("TYPE_SCROLL_CAPTURE"      ,                           ),
 #endif
 #endif
     SHORTCUT("TYPE_PIN"                 ,                           ),

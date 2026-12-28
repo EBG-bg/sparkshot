@@ -63,6 +63,7 @@ private:
     void hideEvent(QHideEvent* event) override;
 
     QPixmap* m_screenshot;
+    QWidget* m_canvas;
     QVBoxLayout* m_layout;
     QRect m_anchor;
     QRect m_screen;

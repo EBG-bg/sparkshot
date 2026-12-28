@@ -104,7 +104,7 @@ bool ColorGrabWidget::eventFilter(QObject*, QEvent* event)
         // Hide overlay message when cursor is over it
         OverlayMessage* overlayMsg = OverlayMessage::instance();
         overlayMsg->setVisibility(
-          !overlayMsg->geometry().contains(cursorPos()));
+          !overlayMsg->rect().contains(overlayMsg->mapFromGlobal(cursorPos())));
 
         m_color = getColorAtPoint(cursorPos());
         emit colorUpdated(m_color);
@@ -158,8 +158,7 @@ QPoint ColorGrabWidget::cursorPos() const
 
 QPoint ColorGrabWidget::imagePoint(const QPoint& global) const
 {
-    const auto* capture = parentWidget()->window();
-    const QPoint local = capture->mapFromGlobal(global);
+    const QPoint local = parentWidget()->mapFromGlobal(global);
     const qreal scale = m_pixmap->devicePixelRatio();
     return QPoint(qFloor(local.x() * scale), qFloor(local.y() * scale));
 }

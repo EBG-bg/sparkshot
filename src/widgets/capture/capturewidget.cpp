@@ -249,7 +249,7 @@ CaptureWidget::~CaptureWidget()
     }
 #endif
     if (m_captureDone) {
-        setLastRegion(m_context.selection);
+        setLastRegion(editingScroll() ? m_scrollSource : m_context.selection);
 #ifdef Q_OS_WIN
         QRect geometry = m_context.selection.isNull()
                            ? m_context.screenshot.rect()
@@ -292,6 +292,11 @@ void CaptureWidget::initButtons()
     // This will allow keyboard shortcuts for those buttons to work
     for (CaptureTool::Type t : allButtonTypes) {
         auto* b = new CaptureToolButton(t, this);
+#ifdef Q_OS_WIN
+        if (t == CaptureTool::TYPE_SCROLL_CAPTURE) {
+            m_scrollButton = b;
+        }
+#endif
         b->setColor(m_uiColor);
         b->hide();
         if (t == CaptureTool::TYPE_UNDO || t == CaptureTool::TYPE_REDO) {
@@ -307,8 +312,8 @@ void CaptureWidget::initButtons()
               newShortcut(b->shortcutText(), this, nullptr);
             for (auto* sc : shortcuts) {
                 connect(sc, &QShortcut::activated, this, [this, b] {
-                    if (b->tool()->isSelectable() &&
-                        !m_selection->isVisible()) {
+                    if (!b->isEnabled() || (b->tool()->isSelectable() &&
+                                            !m_selection->isVisible())) {
                         return;
                     }
                     hideToolOptions();
@@ -378,9 +383,9 @@ void CaptureWidget::showToolOptions(bool expanded)
     auto* tool = activeButtonTool();
     QRect anchor = m_buttonHandler->geometry();
     if (m_activeButton && m_activeButton->isVisible()) {
-        anchor.moveCenter(QPoint(
-          m_activeButton->mapTo(this, m_activeButton->rect().center()).x(),
-          anchor.center().y()));
+        const auto center = m_activeButton->mapTo(
+          m_buttonHandler->parentWidget(), m_activeButton->rect().center());
+        anchor.moveCenter(QPoint(center.x(), anchor.center().y()));
     }
     if (m_activeLayer >= 0) {
         tool = m_captureToolObjects.at(m_activeLayer);
@@ -394,13 +399,15 @@ void CaptureWidget::showToolOptions(bool expanded)
     auto* options = toolOptions();
     options->onColorChanged(m_context.color);
     options->onToolSizeChanged(m_context.toolSize);
-    options->showForButton(anchor,
-                           tool,
-                           expanded,
-                           m_activeLayer,
-                           m_captureToolObjects.size(),
-                           anchor.top() > m_selection->selectionRect().bottom(),
-                           screenBounds(m_buttonHandler->geometry()));
+    options->showForButton(
+      anchor,
+      tool,
+      expanded,
+      m_activeLayer,
+      m_captureToolObjects.size(),
+      !editingScroll() && anchor.top() > m_selection->selectionRect().bottom(),
+      editingScroll() ? window()->rect()
+                      : screenBounds(m_buttonHandler->geometry()));
 }
 
 QRect CaptureWidget::screenBounds(const QRect& area) const
@@ -418,6 +425,15 @@ QRect CaptureWidget::screenBounds(const QRect& area) const
 
 void CaptureWidget::positionToolbar()
 {
+    if (editingScroll()) {
+        return;
+    }
+#ifdef Q_OS_WIN
+    if (m_scrollButton) {
+        m_scrollButton->setEnabled(
+          m_screens.singleScreen(m_context.selection) != nullptr);
+    }
+#endif
     const auto area = m_selection->selectionRect();
     m_buttonHandler->updatePosition(area, screenBounds(area));
 }
@@ -568,6 +584,9 @@ void CaptureWidget::deleteToolWidgetOrClose()
 
 void CaptureWidget::releaseActiveTool()
 {
+    // TextTool can destroy its editor before the guarded pointer below is
+    // inspected. Keep keyboard navigation on the scrollable canvas.
+    const bool restoreFocus = editingScroll() && m_toolWidget;
     if (m_activeTool) {
         if (m_activeTool->editMode()) {
             // Object shouldn't be deleted here because it is in the undo/redo
@@ -590,6 +609,9 @@ void CaptureWidget::releaseActiveTool()
         delete m_toolWidget;
         m_toolWidget = nullptr;
     }
+    if (restoreFocus) {
+        setFocus();
+    }
 }
 
 void CaptureWidget::uncheckActiveTool()
@@ -607,6 +629,12 @@ void CaptureWidget::uncheckActiveTool()
 void CaptureWidget::closeEvent(QCloseEvent* event)
 {
 #ifdef Q_OS_WIN
+    if (m_scrollSession) {
+        stopScrollCapture();
+    }
+    if (editingScroll() && !isWindow()) {
+        window()->close();
+    }
     if (m_captureDone && m_screens.multiple() && m_context.selection.isNull()) {
         m_context.selection = m_screens.toPixels(screenBounds());
     }
@@ -707,7 +735,7 @@ void CaptureWidget::paintEvent(QPaintEvent* paintEvent)
         m_sizeIndicator.paint(painter, paintEvent->region());
     }
 
-    if (!isActiveWindow()) {
+    if (!isActiveWindow() && !editingScroll()) {
         drawErrorMessage(
           tr("SparkShot has lost focus. Keyboard shortcuts won't "
              "work until you click somewhere."),
@@ -1001,6 +1029,13 @@ void CaptureWidget::setToolSize(int size)
 
 void CaptureWidget::keyPressEvent(QKeyEvent* e)
 {
+    if (editingScroll() &&
+        (e->key() == Qt::Key_PageUp || e->key() == Qt::Key_PageDown ||
+         e->key() == Qt::Key_Home || e->key() == Qt::Key_End ||
+         (e->key() >= Qt::Key_Left && e->key() <= Qt::Key_Down))) {
+        e->ignore();
+        return;
+    }
     bool ok;
     const int digit = e->text().toInt(&ok);
     if (ok && (e->modifiers() == Qt::NoModifier ||
@@ -1041,6 +1076,12 @@ void CaptureWidget::keyReleaseEvent(QKeyEvent* e)
 
 void CaptureWidget::wheelEvent(QWheelEvent* e)
 {
+    if (editingScroll() && !(e->modifiers() & Qt::ControlModifier)) {
+        // Let QScrollArea handle wheel and touchpad navigation, even with
+        // a drawing tool selected.
+        e->ignore();
+        return;
+    }
     /* Mouse scroll usually gives value 120, not more or less, just how many
      * times.
      * Touchpad gives the value 2 or more (usually 2-8), it doesn't give
@@ -1101,6 +1142,10 @@ void CaptureWidget::moveEvent(QMoveEvent* e)
 {
     QWidget::moveEvent(e);
     updateWidgetOffset();
+    if (editingScroll() && !m_mouseIsClicked) {
+        m_context.mousePos = mapFromGlobal(QCursor::pos());
+        updateTool(activeButtonTool());
+    }
 #if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     // If a compositor moved the window to the wrong screen, move it back
     if (m_context.fullscreen && m_selectedScreen &&
@@ -1113,6 +1158,9 @@ void CaptureWidget::moveEvent(QMoveEvent* e)
 void CaptureWidget::updateWidgetOffset()
 {
 #ifdef Q_OS_WIN
+    if (editingScroll()) {
+        return;
+    }
     if (m_selectedScreen) {
         m_context.widgetOffset = m_screens.origin();
         return;
@@ -1149,6 +1197,9 @@ SidePanelWidget* CaptureWidget::toolOptions()
         return m_options;
     }
     m_options = new SidePanelWidget(&m_context.screenshot, this);
+    if (editingScroll()) {
+        m_options->setParent(window());
+    }
     m_options->installEventFilter(m_eventFilter);
     connect(m_options,
             &SidePanelWidget::colorChanged,
@@ -1314,7 +1365,7 @@ QRect CaptureWidget::selectionPixels() const
 
 void CaptureWidget::setState(CaptureToolButton* b)
 {
-    if (!b) {
+    if (!b || !b->isEnabled() || (editingScroll() && b->requiresDesktop())) {
         return;
     }
     m_lastDigit.invalidate();
@@ -1360,11 +1411,16 @@ void CaptureWidget::setState(CaptureToolButton* b)
 void CaptureWidget::handleToolSignal(CaptureTool::Request r)
 {
     switch (r) {
+#ifdef Q_OS_WIN
+        case CaptureTool::REQ_SCROLL_CAPTURE:
+            startScrollCapture();
+            break;
+#endif
         case CaptureTool::REQ_CLOSE_GUI:
             close();
             break;
         case CaptureTool::REQ_HIDE_GUI:
-            hide();
+            window()->hide();
             break;
         case CaptureTool::REQ_UNDO_MODIFICATION:
             undo();
@@ -1536,6 +1592,9 @@ void CaptureWidget::moveActiveLayer(int offset)
 
 void CaptureWidget::selectAll()
 {
+    if (editingScroll()) {
+        return;
+    }
     auto area = rect();
 #ifdef Q_OS_WIN
     if (m_screens.multiple() &&
@@ -2064,6 +2123,9 @@ void CaptureWidget::redo()
 
 void CaptureWidget::cancel()
 {
+    if (editingScroll()) {
+        return;
+    }
     if (m_activeButton != nullptr) {
         uncheckActiveTool();
     }

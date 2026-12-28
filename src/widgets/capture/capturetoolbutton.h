@@ -20,6 +20,7 @@ public:
     CaptureTool* tool() const { return m_tool; }
     const QString& shortcutText() const { return m_shortcut; }
     bool hasOptions() const;
+    bool requiresDesktop() const;
     void setColor(const QColor& color);
     void setActive(bool active, const QColor& contrast = {});
 
@@ -32,8 +33,10 @@ protected:
     void enterEvent(QEnterEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void paintEvent(QPaintEvent*) override;
+    void changeEvent(QEvent* event) override;
 
 private:
+    void updateToolTip();
     bool isPrimary() const;
     CaptureTool* m_tool;
     QString m_shortcut;
